@@ -16,11 +16,19 @@ npm.cmd run lint
 npm.cmd test
 ```
 
+Varsayılan derlemede sınıf ve Claude arayüzleri kapalıdır. İki özelliği de sınamak için hem derleme hem test terminalinde aşağıdaki değişkenleri ayarla. Varsayılan sürüme dönerken iki değeri de `false` yapıp yeniden derle.
+
+```powershell
+$env:NEXT_PUBLIC_ENABLE_CLASSROOM="true"
+$env:NEXT_PUBLIC_ENABLE_CLAUDE="true"
+```
+
 Sınıf testlerini ayrı bir SQLite dosyasında çalıştır. Gerçek erişim kodu veya sağlayıcı anahtarı tanımlama. Gizlilik testi, anahtar olmadığında sunucunun isteği reddettiğini kontrol eder.
 
 ```powershell
 $env:MEDFOY_CLASS_DB="tmp/class-integration.sqlite"
 $env:MEDFOY_ORIGIN="http://127.0.0.1:3102"
+npm.cmd run build
 npm.cmd start -- --port 3102
 ```
 

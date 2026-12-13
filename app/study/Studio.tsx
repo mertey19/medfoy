@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { ArrowUpRight, ChevronLeft, ChevronRight } from 'lucide-react'
 import { type Source } from '@/lib/study'
+import { classroomEnabled } from '@/lib/features'
 import { type Screen, useDesk, tools, CurrentTool } from './Desk'
 import { Archive, Autopsy } from './Questions'
 import { Vision } from './Vision'
@@ -90,6 +91,7 @@ export function Shortcuts({ view, source }: { view: Menu; source?: Source }) {
   if (!menus[view].length) return null
   const reader = view === 'reader' || view === 'exam'
   const buttons = menus[view].map((name) => {
+    if (name === 'class' && !classroomEnabled) return null
     const { title, Icon, description } = tools[name]
     return (
       <button

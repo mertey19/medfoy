@@ -1,6 +1,7 @@
 import { test, expect } from '@playwright/test'
 import { btn, garden } from './flows'
 import { mkdirSync } from 'node:fs'
+import { classroomEnabled } from '../lib/features'
 test('Sentetik demo · sınav, onaylı bağlantı, dosya, şık ve çift yönlü dönüş', async ({
   page: p,
   browser,
@@ -50,6 +51,12 @@ test('Sentetik demo · sınav, onaylı bağlantı, dosya, şık ve çift yönlü
   await expect(u.getByRole('button', { name: /C Koruda/ })).toBeVisible()
   console.log('Demo ms', Date.now() - start)
   await btn(u, 'Puanlamadan kanıtları aç').click()
+  if (!classroomEnabled) {
+    await expect(u.locator('.v2:visible .proof')).toHaveCount(3)
+    await expect(btn(u, 'Soru bağlantısını sınıf için önizle')).toHaveCount(0)
+    await clean.close()
+    return
+  }
   await btn(u, 'Soru bağlantısını sınıf için önizle').click()
   await u.getByLabel('Görünen ad').fill('Prova')
   await btn(u, 'Sınıf oturumu aç').click()

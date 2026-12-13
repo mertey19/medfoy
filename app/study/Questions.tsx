@@ -46,6 +46,7 @@ import {
   type Screen,
 } from './Desk'
 import { Explain } from '../Explain'
+import { classroomEnabled, claudeEnabled } from '@/lib/features'
 import { Modal } from '../Common'
 
 export function Confidence({
@@ -492,12 +493,13 @@ function Proof({
               </div>
             </div>
           ))}
-          {!!links.length && !hits.length && (
+          {claudeEnabled && !!links.length && !hits.length && (
             <button onClick={() => loadSources().catch((e) => notify(problem(e)))}>
               Bu şıkkı Claude ile incele
             </button>
           )}
-          {hits.length > 0 &&
+          {claudeEnabled &&
+            hits.length > 0 &&
             hits.every((h) => links.some((l) => l.source.region === h.block.evidenceId)) && (
               <Explain
                 hits={hits}
@@ -981,7 +983,7 @@ function QuestionForm({
               Sınav haritasına git
             </button>
           )}
-          {revealed && currentQuestion.kind === 'archive' && classSource && (
+          {classroomEnabled && revealed && currentQuestion.kind === 'archive' && classSource && (
             <button
               className="outline"
               onClick={() =>

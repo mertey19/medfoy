@@ -1,6 +1,9 @@
 import { test, expect, type Page, type Browser } from '@playwright/test'
 import { readFileSync } from 'node:fs'
 import { btn } from './flows'
+import { classroomEnabled } from '../lib/features'
+
+test.skip(!classroomEnabled, 'Sınıf paylaşımı etkin bir derleme gerekiyor')
 async function member(browser: Browser, base: string, name: string, doc?: string) {
   const c = await browser.newContext()
   const p = await c.newPage()

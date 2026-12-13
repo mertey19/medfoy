@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db, digest } from '@/lib/storage'
+import { classroomEnabled } from '@/lib/features'
 import { addNote } from '@/lib/ingest'
 import { uid, hasSource, pageRef } from '@/lib/study'
 import {
@@ -19,7 +20,11 @@ export function Cards({ screen }: { screen: Screen }) {
   const [noteId, setNoteId] = useState(selectDoc(notes, screen)?.id)
   const [pageNumber, setPageNumber] = useState(screen.source?.page ?? 1)
   const selectedNote = notes.find((t) => t.id === noteId)
-  const cards = useLiveQuery(() => db.pins.orderBy('created').reverse().toArray()) ?? []
+  const cards =
+    useLiveQuery(async () => {
+      const pins = await db.pins.toArray()
+      return pins.sort((a, b) => b.created - a.created)
+    }) ?? []
   const source = screen.source ?? (selectedNote ? pageRef(selectedNote, pageNumber) : undefined)
   async function relinkFile(file: File) {
     if (!source) return
@@ -101,17 +106,19 @@ export function Cards({ screen }: { screen: Screen }) {
           <p>{t.text}</p>
           <Citation compact source={t.source} />
           <div className="row wrap">
-            <button
-              onClick={() =>
-                openTool({
-                  name: 'class',
-                  source: t.source,
-                  draft: t.from === 'personal' ? t.text : undefined,
-                })
-              }
-            >
-              Sınıf için önizle
-            </button>
+            {classroomEnabled && (
+              <button
+                onClick={() =>
+                  openTool({
+                    name: 'class',
+                    source: t.source,
+                    draft: t.from === 'personal' ? t.text : undefined,
+                  })
+                }
+              >
+                Sınıf için önizle
+              </button>
+            )}
             <button onClick={() => openTool({ name: 'plan', source: t.source })}>
               Plana sabitle
             </button>

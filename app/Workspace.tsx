@@ -9,6 +9,7 @@ import {
   Upload,
   UsersRound,
 } from 'lucide-react'
+import { classroomEnabled } from '@/lib/features'
 import { FolderArt } from './Common'
 
 // Match the drawer and the mobile reader breakpoints used by the shell.
@@ -41,6 +42,7 @@ export function useWorkspaceLayout(reading: boolean) {
     return () => trigger?.focus({ preventScroll: true })
   }, [drawerVisible])
   return {
+    phone: viewport === 'phone',
     sheet: readerAsSheet,
     panel: drawerVisible,
     menuButton,
@@ -77,6 +79,7 @@ export function Navigation({
   return (
     <nav className={mobile ? 'dock' : 'menu'} aria-label="Ana menü">
       {links.map(([destination, Icon, title]) => {
+        if (destination === 'class' && !classroomEnabled) return null
         const count = destination === 'notes' ? notes : destination === 'saved' ? saved : 0
         return (
           <button
@@ -133,7 +136,7 @@ export function StartLibrary({
       <div className="privacy">
         <ShieldCheck />
         <span>
-          Notların yalnızca bu tarayıcıda saklanır.{' '}
+          Notların bu tarayıcıda saklanır.{' '}
           <button onClick={settings}>Yedekleme ayarları</button>
         </span>
       </div>

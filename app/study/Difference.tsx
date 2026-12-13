@@ -239,7 +239,7 @@ function ChangeView({
                   Yeni sürümde s. {after.page} için bir kaynak kartı açılacak. Kartlar, ses
                   bağlantıları ve istasyon maskeleri aynı koordinatlarla kopyalanır. Maskeleri
                   yeniden doğrula. Bulunan soru kesitleri aday olur. Yanıtlar ve geçmiş eski sürümde
-                  kalır. Sınıfa hiçbir şey gönderilmez.
+                  kalır.
                 </p>
                 <Citation source={after} />
                 <button className="primary" onClick={confirmMove}>

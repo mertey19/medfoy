@@ -31,6 +31,7 @@ import {
   Layers,
 } from 'lucide-react'
 import { db } from '@/lib/storage'
+import { classroomEnabled, claudeEnabled } from '@/lib/features'
 import { addNote, resume } from '@/lib/ingest'
 import { search } from '@/lib/search'
 import { boosts } from '@/lib/models'
@@ -67,7 +68,7 @@ const searchTabs = [
   {
     mode: 'option',
     storedId: 0,
-    label: 'Şıkkı açıkla',
+    label: claudeEnabled ? 'Şıkkı açıkla' : 'Şıkkı ara',
     placeholder: 'Şıkkı yaz veya yapıştır…',
     description: 'Şıkkı yaz ya da soru görselinden seç. Geçtiği satırı notlarında aç.',
     Icon: ScanLine,
@@ -85,7 +86,9 @@ const searchTabs = [
     storedId: 2,
     label: 'Notlarıma sor',
     placeholder: 'Sorunu yaz…',
-    description: 'Önce ilgili sayfaları bul. İstersen seçtiğin bölümleri Claude’a sor.',
+    description: claudeEnabled
+      ? 'Önce ilgili sayfaları bul. İstersen seçtiğin bölümleri Claude’a sor.'
+      : 'Sorunu yaz, ilgili bölümleri kendi ders notlarında bul.',
     Icon: MessageSquareText,
   },
 ] as const
@@ -172,7 +175,7 @@ export default function Home() {
   const readerNote = documents.find(
     (note) => note.id === readerTarget?.id && note.hash === readerTarget.hash,
   )
-  const { panel, sheet, menuButton, closeButton, expanded, flipped, toggleMenu, closeMenu } =
+  const { phone, panel, sheet, menuButton, closeButton, expanded, flipped, toggleMenu, closeMenu } =
     useWorkspaceLayout(!!readerNote)
   const selectedBlock = hits[selectedHitIndex]?.block,
     sourceNote = notes.find(
@@ -199,7 +202,7 @@ export default function Home() {
     }
     const syncConnectionStatus = () => {
       setIsOnline(navigator.onLine)
-      if (navigator.onLine)
+      if (classroomEnabled && navigator.onLine)
         void db.outbox
           .count()
           .then(async (count) => {
@@ -259,6 +262,7 @@ export default function Home() {
       })
   }, [])
   function openTool(screen: Screen) {
+    if (screen.name === 'class' && !classroomEnabled) return
     const offset = mainContent.current?.scrollTop ?? 0
     const previousReader =
       readerTarget && screen.source?.doc === readerTarget.id
@@ -902,7 +906,9 @@ export default function Home() {
                           <small>
                             {searchMode === 'find'
                               ? 'Örneğin “sağ üstteki iki görsel”'
-                              : 'Hangi bölümlerin gönderileceğini sen seçersin.'}
+                              : claudeEnabled
+                                ? 'Hangi bölümlerin gönderileceğini sen seçersin.'
+                                : 'İlk aramadan sonra aynı kaynakla devam edebilirsin.'}
                           </small>
                         )}
                         <div className="grow" />
@@ -931,7 +937,7 @@ export default function Home() {
                       Ara
                     </span>
                   </div>
-                  {!hasSearched && studyTools}
+                  {!hasSearched && !phone && studyTools}
                   {importingFileName && (
                     <div className="row status">
                       <LoaderCircle className="spin" />
@@ -939,6 +945,7 @@ export default function Home() {
                     </div>
                   )}
                   {isLibraryEmpty && !importingFileName && librarySetup}
+                  {!hasSearched && phone && studyTools}
                   {isIndexing && hasSearched && (
                     <p className="status">
                       Arama yalnızca hazır sayfaları kapsıyor. Diğer sayfalar için biraz sonra
@@ -1092,7 +1099,7 @@ export default function Home() {
                           )}
                         </div>
                       </article>
-                      {searchMode !== 'find' && (
+                      {claudeEnabled && searchMode !== 'find' && (
                         <Explain
                           key={selectedBlock.evidenceId + ':' + hintOnly + ':' + selectedBlock.text}
                           hits={hits}

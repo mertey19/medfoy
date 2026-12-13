@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test'
 import sharp from 'sharp'
 import { btn } from './flows'
+import { classroomEnabled } from '../lib/features'
 
 async function fits(page: Page) {
   await page.evaluate(() => document.fonts.ready)
@@ -35,17 +36,22 @@ test('İlk açılış · arama, dosya ekleme ve örnek arşiv', async ({ page })
     [768, 1024],
     [390, 844],
     [375, 812],
+    [375, 667],
+    [360, 760],
+    [360, 640],
     [360, 780],
     [320, 640],
+    [320, 568],
   ]) {
     await page.setViewportSize({ width, height })
     await fits(page)
     await expect(page.getByLabel('Arama', { exact: true })).toBeInViewport({ ratio: 1 })
-    if (height >= 812 || width >= 1024) {
-      await expect(page.locator('.startActions button').first()).toBeInViewport({ ratio: 1 })
-      await expect(btn(page, 'Örnek kütüphaneyi dene')).toBeInViewport({ ratio: 1 })
-    }
+    await expect(page.locator('.startActions button').first()).toBeInViewport({ ratio: 1 })
+    await expect(btn(page, 'Örnek kütüphaneyi dene')).toBeInViewport({ ratio: 1 })
+    if (width <= 390) await expect(btn(page, 'Yedekleme ayarları')).toBeInViewport({ ratio: 1 })
   }
+  await btn(page, 'Örnek kütüphaneyi dene').click()
+  await expect(page.getByText(/3\/3 sayfa hazır/).first()).toBeVisible({ timeout: 20000 })
 })
 test('Gece teması · yeniden açma, araçlar ve özgün PDF', async ({ page }) => {
   await page.goto('/')
@@ -108,7 +114,7 @@ test('Menü odağı, daraltma ve telefondaki alt menü', async ({ page }) => {
   await menu.click()
   await expect(menu).toHaveAttribute('aria-expanded', 'false')
   await page.setViewportSize({ width: 390, height: 844 })
-  await expect(page.locator('.dock button')).toHaveCount(4)
+  await expect(page.locator('.dock button')).toHaveCount(classroomEnabled ? 4 : 3)
   await menu.click()
   await expect(btn(page, 'Menüyü kapat')).toBeFocused()
   await expect(page.locator('.body')).toHaveAttribute('inert', '')

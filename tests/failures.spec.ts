@@ -1,5 +1,6 @@
 import { test, expect } from '@playwright/test'
 import { garden, btn, raw } from './flows'
+import { classroomEnabled } from '../lib/features'
 test('Eksik soru, boş arşiv, sıfır kapsam, bozuk görsel, geçersiz süre ve sürüm', async ({
   page: p,
 }) => {
@@ -65,9 +66,13 @@ test('Anahtar düzeltmesi, çelişki, deneme silme ve üretilmiş alıştırma',
 })
 test('Sunucu kesintisi özel aramayı durdurmaz, ses izni ve geçersiz dosya', async ({ page: p }) => {
   await garden(p)
-  await p.route('**/api/class', (r) => r.abort())
-  await btn(p, 'Sınıf').click()
-  await expect(p.getByText(/Sınıfa ulaşılamadı/)).toBeVisible()
+  if (classroomEnabled) {
+    await p.route('**/api/class', (r) => r.abort())
+    await btn(p, 'Sınıf').click()
+    await expect(p.getByText(/Sınıfa ulaşılamadı/)).toBeVisible()
+  } else {
+    await expect(btn(p, 'Sınıf')).toHaveCount(0)
+  }
   await btn(p, 'Kütüphane').click()
   await btn(p, 'Ders kaydı').click()
   await expect(p.getByLabel('İzinli ses dosyası')).toBeDisabled()

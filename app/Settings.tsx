@@ -4,6 +4,7 @@ import { Modal } from './Common'
 import { Models } from './Models'
 import { backup, restoreBackup } from '@/lib/backup'
 import { size, errorText } from '@/lib/types'
+import { classroomEnabled } from '@/lib/features'
 export function Settings({
   close,
   hasPersistentStorage,
@@ -123,7 +124,10 @@ export function Settings({
       <small>
         Tam yedek orijinalleri de içerir. Küçük yedekte aynı dosyaları yeniden seçmen gerekir.
         Belgeler SHA-256 özetiyle doğrulanır. Denemeler, maskeler, planlar, ses bağlantıları ve
-        sürüm kayıtları dahildir. Sınıf oturumu, kuyruk ve modeller yedeklenmez.
+        sürüm kayıtları dahildir.{' '}
+        {classroomEnabled
+          ? 'Sınıf oturumu, kuyruk ve modeller yedeklenmez.'
+          : 'İndirilen modeller yedeklenmez.'}
       </small>
       {isWorking && (
         <div className="row">

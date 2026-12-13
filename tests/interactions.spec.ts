@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test'
+import { claudeEnabled } from '../lib/features'
 test('İpucu, şık saklama ve yeniden açma', async ({ page }) => {
   await page.goto('/')
   await page.getByText('Örnek kütüphaneyi dene').click()
@@ -57,14 +58,14 @@ test('Geçmiş, üç arama türünü ve ilgili kaynak sayfasını geri getirir',
   await page.locator('#files').setInputFiles('public/samples/Atlas.pdf')
   await expect(page.getByText(/3\/3 sayfa hazır/)).toBeVisible({ timeout: 20000 })
   const input = page.getByLabel('Arama', { exact: true })
-  const modes = ['Şıkkı açıkla', 'Notlarımda bul', 'Notlarıma sor']
+  const modes = [claudeEnabled ? 'Şıkkı açıkla' : 'Şıkkı ara', 'Notlarımda bul', 'Notlarıma sor']
   const query = 'Merkez halka petrol yeşilidir'
   for (const mode of modes) {
     await page.getByRole('button', { name: mode, exact: true }).click()
     await input.fill('  ' + query + '  ')
     await input.press('Enter')
     await expect(page.getByTestId('crop').first()).toHaveAttribute('data-page', '3')
-    if (mode === 'Şıkkı açıkla') {
+    if (mode === modes[0]) {
       await page.getByRole('button', { name: 'Yanlışlarıma ekle' }).click()
       await expect(page.getByRole('button', { name: 'Kaydedildi', exact: true })).toBeDisabled()
     }

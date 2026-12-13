@@ -1,6 +1,9 @@
 import { test, expect, type Page } from '@playwright/test'
 import { btn } from './flows'
 import { existsSync, readFileSync } from 'node:fs'
+import { classroomEnabled } from '../lib/features'
+
+test.skip(!classroomEnabled, 'Sınıf paylaşımı etkin bir derleme gerekiyor')
 type Data = {
   attempts: { source: { doc: string } }[]
   versions: unknown[]

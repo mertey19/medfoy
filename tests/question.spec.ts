@@ -1,5 +1,6 @@
 import { test, expect, type Page } from '@playwright/test'
 import { garden, btn, raw } from './flows'
+import { claudeEnabled } from '../lib/features'
 async function save(p: Page, year: string) {
   await p.locator('.v2:visible').getByLabel('Sınav yılı').fill(year)
   await p.locator('.v2:visible').getByLabel('Sınav kimliği').fill('Ortak 1')
@@ -36,6 +37,7 @@ test('İki sütun, üç şık, OCR düzeltme, kanıt, ret, harita, geri dönüş
     .first()
     .getByText(/Kanıtları incele/)
     .click()
+  await expect(btn(p, 'Bu şıkkı Claude ile incele')).toHaveCount(Number(claudeEnabled))
   await btn(p, 'Reddet').first().click()
   await p.locator('.proof').last().locator('.citation').first().click()
   await expect(p.locator('.reader canvas')).toBeVisible()

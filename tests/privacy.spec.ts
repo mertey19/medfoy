@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test'
+import { claudeEnabled } from '../lib/features'
 test('Yerel ağ sınırı, iptal ve seçili metin', async ({ page, context }) => {
   const calls: { path: string; body: string }[] = []
   const other: string[] = []
@@ -15,6 +16,14 @@ test('Yerel ağ sınırı, iptal ve seçili metin', async ({ page, context }) =>
   await page.getByLabel('Arama', { exact: true }).fill('Merkez halka')
   await page.getByRole('button', { name: 'Kaynağı bul', exact: true }).click()
   await expect(page.getByTestId('crop').first().locator('canvas')).toBeVisible()
+  if (!claudeEnabled) {
+    await expect(page.getByText(/Claude|Gönderilecek içeriği gör/)).toHaveCount(0)
+    await page.getByText('Notlarıma sor').click()
+    await expect(page.getByText(/Claude/)).toHaveCount(0)
+    expect(calls).toEqual([])
+    expect(other).toEqual([])
+    return
+  }
   await page.getByText('Claude ile açıkla').click()
   await page.getByText('Görsel kesitini ekle').click()
   const img = page.getByAltText('Gönderilecek kesit')
@@ -67,7 +76,7 @@ test('Üretim kabuğu çevrimdışı açılır, kaynak arar ve OCR yapar', async
   await next.getByText('Sayfada göster').click()
   await expect(next.getByTestId('full').locator('canvas')).toBeVisible()
   await next.getByLabel('Okuyucuyu kapat').click()
-  await next.getByText('Şıkkı açıkla').click()
+  await next.getByText(claudeEnabled ? 'Şıkkı açıkla' : 'Şıkkı ara').click()
   await next.locator('#files').setInputFiles('tmp/pdfs/scan.jpg')
   await expect(next.getByText(/1\/1 sayfa hazır/)).toBeVisible({ timeout: 20000 })
 })

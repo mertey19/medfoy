@@ -2046,8 +2046,8 @@ dialog p {
   .composeFoot button:not(.primary) {
     min-width: 35px;
   }
-  .startActions {
-    flex-direction: column;
+  .startActions .primary svg.lucide {
+    display: none;
   }
   .fileIcon {
     width: 31px;
@@ -2061,6 +2061,48 @@ dialog p {
   }
   .deskArt {
     width: 33%;
+  }
+}
+@media (max-width: 760px) {
+  .workspace .startActions button {
+    min-height: 44px;
+  }
+  .workspace .startActions .sample {
+    background: var(--surface);
+    border: 1px solid var(--line);
+    color: var(--green);
+  }
+}
+@media (max-width: 760px) and (max-height: 700px) {
+  .workspace:has(.onboarding) {
+    margin-top: 12px;
+  }
+  .workspace:has(.onboarding) .workTitle {
+    margin-bottom: 10px;
+  }
+  .workspace:has(.onboarding) .deskArt {
+    max-height: 34px;
+    background-position: right center;
+  }
+  .workspace:has(.onboarding) .question {
+    min-height: clamp(40px, 10dvh - 17px, 53px);
+  }
+  .workspace:has(.onboarding) .workTitle p,
+  .workspace .onboarding p {
+    display: none;
+  }
+  .workspace .onboarding {
+    margin-top: 12px;
+    padding: 10px;
+    gap: 8px 12px;
+  }
+  .workspace .art {
+    width: 46px;
+  }
+}
+@media (max-width: 760px) and (max-height: 600px) {
+  .workspace:has(.onboarding) .composeHelp {
+    display: none;
   }
 }
 @media (forced-colors: active) {

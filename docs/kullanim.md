@@ -42,6 +42,8 @@ Yedekler şifrelenmez. Güvendiğin bir `.mfy` dosyasını boş bir tarayıcı p
 
 ## Sınıf paylaşımı
 
+Sınıf menüsünü ve paylaşım düğmelerini göstermek için `.env.local` dosyasında `NEXT_PUBLIC_ENABLE_CLASSROOM=true` ayarla ve yeniden derle. Bu ayar kapalıyken cihazda bekleyen paylaşımlar saklanır ve otomatik gönderim durur. Menü ayarı sunucu erişim kurallarını değiştirmez.
+
 `npm start` uygulamayı ve `/api/class` uç noktasını 127.0.0.1 üzerinde başlatır. Ayrı yerel kurulumlar birbirini görmez. Aynı sunucuya bağlı iki tarayıcı profiliyle paylaşımı deneyebilirsin.
 
 1. **Sınıf** bölümünde bir takma adla oturum aç. Kurtarma kodunu güvenli bir yerde sakla. Oturum 30 gün sürer. Hesabı kurtardığında önceki oturumlar kapanır.
@@ -54,7 +56,7 @@ SQLite dosyası ilk sınıf isteğinde oluşturulur. Varsayılan konum üretimde
 
 ## Claude ile açıklama
 
-[Örnek ayar dosyasını](../.env.example) `.env.local` adıyla kopyala. Aşağıdaki değerleri sunucuda tanımladıktan sonra uygulamayı yeniden başlat.
+[Örnek ayar dosyasındaki](../.env.example) değerleri `.env.local` dosyana ekle. Claude düğmelerini göstermek için `NEXT_PUBLIC_ENABLE_CLAUDE=true` ayarla ve yeniden derle. Aşağıdaki değerler yalnızca sunucuda kullanılır.
 
 | Değişken | Değer |
 | --- | --- |

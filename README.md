@@ -4,6 +4,8 @@
 
 MedFöy, tıp öğrencilerinin çıkmış soruları kendi ders notlarıyla karşılaştırması için geliştirdiğim bir web uygulaması. Şıkkı yazdığında ilgili satırı PDF üzerinde işaretliyor. Aklında sadece sayfanın düzeni kaldıysa “sağ üstteki iki görsel” diye de arayabilirsin.
 
+[MedFöy’ü canlı dene](https://medfoy.vercel.app/) · [Paylaşım kapağını indir](public/medfoy-linkedin.png)
+
 ![“Sağ üstteki iki görsel” araması ve PDF üzerinde işaretlenen iki şekil](reports/tasarim/ui-konum.png)
 
 Bu örnekte [test için hazırlanan PDF’nin](scripts/corpus.py) 8. sayfasındaki iki şekil yan yana işaretleniyor.
@@ -38,7 +40,9 @@ Ders notunda “görülür”, şıkta “görülmez” yazıyorsa **Şık Otops
 
 ## Dosyalarım nerede?
 
-PDF, PNG ve JPEG dosyalarını tarayıcına eklersin. Metin arama ve görsellerden yazı okuma (OCR) cihazında çalışır. Bunlar için hesap veya API anahtarı gerekmez. Sınıf paylaşımı ve Claude ile açıklama isteğe bağlıdır. Gönderilecek içeriği onaylamadan önce inceleyebilirsin.
+PDF, PNG ve JPEG dosyalarını tarayıcına eklersin. Metin arama ve görsellerden yazı okuma (OCR) cihazında çalışır. Bunlar için hesap veya API anahtarı gerekmez.
+
+Varsayılan arayüzde [sınıf paylaşımı](docs/kullanim.md#sınıf-paylaşımı) ve [Claude açıklamaları](docs/kullanim.md#claude-ile-açıklama) kapalıdır. Kendi sunucunda her birini ayrı ayrı açabilirsin.
 
 Kütüphane tarayıcı profiline ve site adresine bağlıdır. Port değiştirirsen farklı bir kütüphane açılır. Site verilerini temizlemeden önce **Ayarlar ve yedekleme → Tam yedek** ile dosyalarını dışarı aktar.
 
