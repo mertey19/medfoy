@@ -1,0 +1,515 @@
+{
+  "date": "2026-12-13",
+  "build": "b7n6SMrI5tGv09kXmhkAL",
+  "icons": {
+    "app/icon.svg": "7518329601ee10536a4c27e2f003d5a800d6f982ca38e8ee595c25eab35a2a33",
+    "app/favicon.ico": "4005597aa3ba69090f7e5b507d94bb844c99e4884e05589f2cea338474e474d8",
+    "app/apple-icon.png": "e1695fcc7d47b543b319c84e2ae626b2f485fe298c656b5d4057d1fd427aca6c",
+    "public/icons/medfoy-192.png": "b302ef90e7de9640df4945ee309ecfe9216e4cee132fef822d975457212381ce",
+    "public/icons/medfoy-512.png": "04df5bb5e6d22ca45a7053208bb38e0ecaad05b1d68a788b02f360846f86eba0",
+    "public/icons/medfoy-maskable.png": "697ed9b783c263b694268b7f80fa6647a73666faea8bec4fe1264a30cfdfaa3f"
+  },
+  "chrome": [
+    {
+      "file": "audio.spec.ts",
+      "test": "A B A · Gerçek yerel ASR · saniye ve silme",
+      "status": "skipped",
+      "run": "suite"
+    },
+    {
+      "file": "audio.spec.ts",
+      "test": "A B A · VTT · saniye ve silme",
+      "status": "passed",
+      "run": "suite"
+    },
+    {
+      "file": "bench.spec.ts",
+      "test": "500 pages",
+      "status": "passed",
+      "run": "bench"
+    },
+    {
+      "file": "bench.spec.ts",
+      "test": "compressed",
+      "status": "passed",
+      "run": "bench"
+    },
+    {
+      "file": "bench.spec.ts",
+      "test": "stress",
+      "status": "passed",
+      "run": "bench"
+    },
+    {
+      "file": "branding.spec.ts",
+      "test": "ICO içindeki üç çözünürlük ayrı ayrı okunuyor",
+      "status": "passed",
+      "run": "suite"
+    },
+    {
+      "file": "branding.spec.ts",
+      "test": "MedFöy amblemi, menü ve mobil üst çubuk",
+      "status": "passed",
+      "run": "suite"
+    },
+    {
+      "file": "branding.spec.ts",
+      "test": "Sekme, Apple ve PWA simgeleri çevrimdışıyken de açılır",
+      "status": "passed",
+      "run": "suite"
+    },
+    {
+      "file": "bridge.spec.ts",
+      "test": "Eski yanıt, iki üye, sürüm, ses ve temiz profilde kişisel yedek",
+      "status": "passed",
+      "run": "suite"
+    },
+    {
+      "file": "class.spec.ts",
+      "test": "Sınıf üyeleri, farklı ad, ağ sınırı, yetki, çevrimdışı kuyruk ve tekrar",
+      "status": "passed",
+      "run": "suite"
+    },
+    {
+      "file": "demo.spec.ts",
+      "test": "Sentetik demo · sınav, onaylı bağlantı, dosya, şık ve çift yönlü dönüş",
+      "status": "passed",
+      "run": "suite"
+    },
+    {
+      "file": "design.spec.ts",
+      "test": "Gece teması · yeniden açma, araçlar ve özgün PDF",
+      "status": "passed",
+      "run": "suite"
+    },
+    {
+      "file": "design.spec.ts",
+      "test": "Menü odağı, daraltma ve telefondaki alt menü",
+      "status": "passed",
+      "run": "suite"
+    },
+    {
+      "file": "design.spec.ts",
+      "test": "İlk açılış · arama, dosya ekleme ve örnek arşiv",
+      "status": "passed",
+      "run": "suite"
+    },
+    {
+      "file": "diff.spec.ts",
+      "test": "400 sayfa, ekleme, iki taşıma, sayı, tablo ve taşınan görsel",
+      "status": "passed",
+      "run": "suite"
+    },
+    {
+      "file": "failures.spec.ts",
+      "test": "Anahtar düzeltmesi, çelişki, deneme silme ve üretilmiş alıştırma",
+      "status": "passed",
+      "run": "suite"
+    },
+    {
+      "file": "failures.spec.ts",
+      "test": "Eksik soru, boş arşiv, sıfır kapsam, bozuk görsel, geçersiz süre ve sürüm",
+      "status": "passed",
+      "run": "suite"
+    },
+    {
+      "file": "failures.spec.ts",
+      "test": "Sunucu kesintisi özel aramayı durdurmaz, ses izni ve geçersiz dosya",
+      "status": "passed",
+      "run": "suite"
+    },
+    {
+      "file": "flow.spec.ts",
+      "test": "Orijinal PDF → kesit → işaretlenmiş bölge",
+      "status": "passed",
+      "run": "suite"
+    },
+    {
+      "file": "geometry.spec.ts",
+      "test": "5 konum × özgün / dönük / CropBox × 3 görünüm",
+      "status": "passed",
+      "run": "suite"
+    },
+    {
+      "file": "interactions.spec.ts",
+      "test": "Geçmiş, üç arama türünü ve ilgili kaynak sayfasını geri getirir",
+      "status": "passed",
+      "run": "history"
+    },
+    {
+      "file": "interactions.spec.ts",
+      "test": "OCR düzeltmesi ve etiket çevrimdışı dizinde aranabilir",
+      "status": "passed",
+      "run": "history"
+    },
+    {
+      "file": "interactions.spec.ts",
+      "test": "Takip ve kapsam değişikliği",
+      "status": "passed",
+      "run": "history"
+    },
+    {
+      "file": "interactions.spec.ts",
+      "test": "İpucu, şık saklama ve yeniden açma",
+      "status": "passed",
+      "run": "history"
+    },
+    {
+      "file": "layout.spec.ts",
+      "test": "desktop · Soru, şık, kesit, okuyucu, geri dönüş",
+      "status": "passed",
+      "run": "suite"
+    },
+    {
+      "file": "layout.spec.ts",
+      "test": "phone · Soru, şık, kesit, okuyucu, geri dönüş",
+      "status": "passed",
+      "run": "suite"
+    },
+    {
+      "file": "layout.spec.ts",
+      "test": "tablet · Soru, şık, kesit, okuyucu, geri dönüş",
+      "status": "passed",
+      "run": "suite"
+    },
+    {
+      "file": "legacy.spec.ts",
+      "test": "Eski sürümden profil geçişi",
+      "status": "passed",
+      "run": "suite"
+    },
+    {
+      "file": "legacy.spec.ts",
+      "test": "Eski sürümden tam yedek dönüşü",
+      "status": "passed",
+      "run": "suite"
+    },
+    {
+      "file": "legacy.spec.ts",
+      "test": "V1 gerçek tarayıcı profili ve yedek üret",
+      "status": "skipped",
+      "run": "suite"
+    },
+    {
+      "file": "models.spec.ts",
+      "test": "Gerçek MiniLM ve CLIP modelleri",
+      "status": "skipped",
+      "run": "suite"
+    },
+    {
+      "file": "ocr.spec.ts",
+      "test": "PNG üzerinde yerel OCR",
+      "status": "passed",
+      "run": "suite"
+    },
+    {
+      "file": "practice.spec.ts",
+      "test": "Üç maske, dönüş, süre, tek açma, aynı yanıtı iki kez yazmama",
+      "status": "passed",
+      "run": "suite"
+    },
+    {
+      "file": "privacy.spec.ts",
+      "test": "Yerel ağ sınırı, iptal ve seçili metin",
+      "status": "passed",
+      "run": "suite"
+    },
+    {
+      "file": "privacy.spec.ts",
+      "test": "Üretim kabuğu çevrimdışı açılır, kaynak arar ve OCR yapar",
+      "status": "passed",
+      "run": "suite"
+    },
+    {
+      "file": "quality.spec.ts",
+      "test": "Arama kalitesi • bağımsız 40 sorgu",
+      "status": "passed",
+      "run": "suite"
+    },
+    {
+      "file": "question.spec.ts",
+      "test": "PDF arşivi, iki tarama, farklı yıl, canlı filtre ve toplu ret",
+      "status": "passed",
+      "run": "suite"
+    },
+    {
+      "file": "question.spec.ts",
+      "test": "İki sütun, üç şık, OCR düzeltme, kanıt, ret, harita, geri dönüş",
+      "status": "passed",
+      "run": "suite"
+    },
+    {
+      "file": "responsive.spec.ts",
+      "test": "V2 ekranı ve geri dönüş · 1024",
+      "status": "passed",
+      "run": "suite"
+    },
+    {
+      "file": "responsive.spec.ts",
+      "test": "V2 ekranı ve geri dönüş · 1440",
+      "status": "passed",
+      "run": "suite"
+    },
+    {
+      "file": "responsive.spec.ts",
+      "test": "V2 ekranı ve geri dönüş · 390",
+      "status": "passed",
+      "run": "suite"
+    },
+    {
+      "file": "restart.spec.ts",
+      "test": "Chrome kapatıp açma, yarım kalan dizini aynı profil ile sürdürme",
+      "status": "passed",
+      "run": "suite"
+    },
+    {
+      "file": "review.spec.ts",
+      "test": "Emin yanlış, karşılaştırma, pratik, yakalanan dakika ve yeniden planlama",
+      "status": "passed",
+      "run": "suite"
+    },
+    {
+      "file": "storage.spec.ts",
+      "test": "Aynı içerik, yeni sürüm, silme ve kopan bağlantı",
+      "status": "passed",
+      "run": "suite"
+    },
+    {
+      "file": "storage.spec.ts",
+      "test": "Durdur, sekmeyi yeniden aç, devam et, yarım dizini kurtar",
+      "status": "passed",
+      "run": "suite"
+    },
+    {
+      "file": "storage.spec.ts",
+      "test": "Dönem / kurul / ders filtresi, başka kapsamda cevabı gizler",
+      "status": "passed",
+      "run": "suite"
+    },
+    {
+      "file": "storage.spec.ts",
+      "test": "Görüntü bütçesi aşılırsa sayfa hata ve yeniden deneme sunar",
+      "status": "passed",
+      "run": "suite"
+    },
+    {
+      "file": "storage.spec.ts",
+      "test": "Kota reddi var olan veriyi korur",
+      "status": "passed",
+      "run": "suite"
+    },
+    {
+      "file": "storage.spec.ts",
+      "test": "Küçük yedek → boş profil",
+      "status": "passed",
+      "run": "suite"
+    },
+    {
+      "file": "storage.spec.ts",
+      "test": "Parçalı Blob yedeği",
+      "status": "passed",
+      "run": "suite"
+    },
+    {
+      "file": "storage.spec.ts",
+      "test": "Tam yedek → boş profil",
+      "status": "passed",
+      "run": "suite"
+    },
+    {
+      "file": "visual.spec.ts",
+      "test": "Başlık ve renk aynı, yazısız şekil kırpma ve ölçek",
+      "status": "passed",
+      "run": "suite"
+    }
+  ],
+  "edge": [
+    {
+      "file": "branding.spec.ts",
+      "test": "ICO içindeki üç çözünürlük ayrı ayrı okunuyor",
+      "status": "passed",
+      "run": "edge"
+    },
+    {
+      "file": "branding.spec.ts",
+      "test": "MedFöy amblemi, menü ve mobil üst çubuk",
+      "status": "passed",
+      "run": "edge"
+    },
+    {
+      "file": "branding.spec.ts",
+      "test": "Sekme, Apple ve PWA simgeleri çevrimdışıyken de açılır",
+      "status": "passed",
+      "run": "edge"
+    },
+    {
+      "file": "design.spec.ts",
+      "test": "Gece teması · yeniden açma, araçlar ve özgün PDF",
+      "status": "passed",
+      "run": "edge"
+    },
+    {
+      "file": "design.spec.ts",
+      "test": "Menü odağı, daraltma ve telefondaki alt menü",
+      "status": "passed",
+      "run": "edge"
+    },
+    {
+      "file": "design.spec.ts",
+      "test": "İlk açılış · arama, dosya ekleme ve örnek arşiv",
+      "status": "passed",
+      "run": "edge"
+    },
+    {
+      "file": "interactions.spec.ts",
+      "test": "Geçmiş, üç arama türünü ve ilgili kaynak sayfasını geri getirir",
+      "status": "passed",
+      "run": "edge"
+    },
+    {
+      "file": "interactions.spec.ts",
+      "test": "OCR düzeltmesi ve etiket çevrimdışı dizinde aranabilir",
+      "status": "passed",
+      "run": "edge"
+    },
+    {
+      "file": "interactions.spec.ts",
+      "test": "Takip ve kapsam değişikliği",
+      "status": "passed",
+      "run": "edge"
+    },
+    {
+      "file": "interactions.spec.ts",
+      "test": "İpucu, şık saklama ve yeniden açma",
+      "status": "passed",
+      "run": "edge"
+    },
+    {
+      "file": "layout.spec.ts",
+      "test": "desktop · Soru, şık, kesit, okuyucu, geri dönüş",
+      "status": "passed",
+      "run": "edge"
+    },
+    {
+      "file": "layout.spec.ts",
+      "test": "phone · Soru, şık, kesit, okuyucu, geri dönüş",
+      "status": "passed",
+      "run": "edge"
+    },
+    {
+      "file": "layout.spec.ts",
+      "test": "tablet · Soru, şık, kesit, okuyucu, geri dönüş",
+      "status": "passed",
+      "run": "edge"
+    },
+    {
+      "file": "responsive.spec.ts",
+      "test": "V2 ekranı ve geri dönüş · 1024",
+      "status": "passed",
+      "run": "edge"
+    },
+    {
+      "file": "responsive.spec.ts",
+      "test": "V2 ekranı ve geri dönüş · 1440",
+      "status": "passed",
+      "run": "edge"
+    },
+    {
+      "file": "responsive.spec.ts",
+      "test": "V2 ekranı ve geri dönüş · 390",
+      "status": "passed",
+      "run": "edge"
+    }
+  ],
+  "search": {
+    "all": 34,
+    "pages": 34,
+    "regions": 34,
+    "visual": 5,
+    "visualPages": 5,
+    "visualRegions": 5,
+    "absent": 6,
+    "falseSource": 0
+  },
+  "geometry": {
+    "count": 45,
+    "min": 0.8951022288324831,
+    "mean": 0.8983073300874854
+  },
+  "pdf": [
+    {
+      "file": "stress",
+      "browser": "158.0.8127.108",
+      "cpu": "AMD Ryzen 7 7435HS",
+      "ram": 16989728768,
+      "searched": 4304,
+      "baselineMiB": 543,
+      "peakMiB": 1607,
+      "first": 3929,
+      "full": 9818,
+      "maxTask": 116,
+      "tasks": 6,
+      "bytes": 168092331
+    },
+    {
+      "file": "large-4500",
+      "browser": "158.0.8127.108",
+      "cpu": "AMD Ryzen 7 7435HS",
+      "ram": 16989728768,
+      "baselineMiB": 658,
+      "peakMiB": 1091,
+      "first": 1375,
+      "full": 1378,
+      "maxTask": 142,
+      "tasks": 1,
+      "bytes": 312758
+    },
+    {
+      "file": "many",
+      "browser": "158.0.8127.108",
+      "cpu": "AMD Ryzen 7 7435HS",
+      "ram": 16989728768,
+      "baselineMiB": 707,
+      "peakMiB": 977,
+      "first": 232,
+      "full": 3621,
+      "maxTask": 0,
+      "tasks": 0,
+      "bytes": 448443
+    }
+  ],
+  "coldMs": 331,
+  "warmMs": [
+    186,
+    191,
+    154,
+    159,
+    159,
+    159,
+    163,
+    159,
+    171,
+    158,
+    154,
+    158,
+    153,
+    163,
+    158,
+    155,
+    163,
+    164,
+    163,
+    151,
+    158,
+    155,
+    175,
+    155,
+    150,
+    155,
+    158,
+    163,
+    158,
+    155
+  ],
+  "p95Ms": 186
+}

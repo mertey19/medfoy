@@ -1,0 +1,74 @@
+# Kullanım ve yapılandırma
+
+## Kütüphane
+
+**Ders notu ekle** ile bir veya birkaç dosya seç. Belge menüsünde dönem, kurul ve ders alanlarını doldur. Arama kutusunun sağındaki kapsam menüsüyle tek klasöre veya seçtiğin belgelere geçebilirsin.
+
+**Çıkmış sorular** alanına eklediğin sınav PDF’leri ders notlarından ayrı tutulur. Böylece bir soru kendi metniyle eşleşmez. Aynı sınavın farklı kopyalarında sınav kimliğini, yılı ve soru numarasını aynı gir. Sınav haritasında yalnızca onayladığın bağlantılar varsayılan sayaca girer.
+
+OCR bir satırı yanlış okuduğunda kaynak kesitindeki etiket simgesinden metni düzelt. **Bölgeler** menüsünden başka bir satıra geçebilirsin. Vurgunun konumunu ve özgün sayfayı okuyucuda kontrol et.
+
+## Çalışma kayıtları
+
+- **Şık Otopsisi** her seçenek için kaynak arar. Kaynaklar ile cevap anahtarı çelişirse puanlama durur. Eşleşmeyi reddedebilir veya başka bir kesit bağlayabilirsin.
+- **Pratik sınav** görseldeki etiketleri gizler. Her kutunun yerini ve cevabını kontrol et. Süreyi sıfır bırakırsan sayaç çalışmaz.
+- **Final planı** kalan süreyi, molaları, sabitlenen konuları ve önceki denemeleri hesaba katar. Bir çalışma bloğu uzadıysa **Geciktim** ile harcadığın toplam dakikayı gir.
+- **Yeni sürüm ekle** eski belgeyi korur. **Sürüm farkı** ekranında eşleşen sayfaları inceleyip hangi kayıtları yeni sürüme taşıyacağını seç. Görsel maskelerini tekrar doğrula. Eski denemeler özgün sayfayı açmaya devam eder.
+
+## Depolama ve yedekler
+
+Tarayıcı desteklediğinde özgün dosyalar OPFS’te saklanır. Diğer durumda dosyalar 4 MiB’lık parçalar hâlinde IndexedDB’ye yazılır. Dizin ve çalışma kayıtlarını Dexie yönetir. Boş alanı **Ayarlar ve yedekleme** menüsünden kontrol edebilir, tarayıcıdan kalıcı depolama izni isteyebilirsin.
+
+| Yedek | İçerik |
+| --- | --- |
+| Dizin ve geçmiş | Dizin, sorular, denemeler, kartlar, planlar, maskeler, sürüm ve ses bağlantıları |
+| Tam yedek | Yukarıdakilere ek olarak özgün belgeler ve ses dosyaları |
+
+Yedekler şifrelenmez. Güvendiğin bir `.mfy` dosyasını boş bir tarayıcı profilinde geri yükle. Dizin yedeğinde özgün dosyaları tekrar seçmen gerekir. Uygulama SHA-256 özetlerini karşılaştırır. Yerel modelleri ve vektör dizinini yeniden hazırlayabilirsin. Sınıf oturumu ve gönderim kuyruğu yedeğe girmez.
+
+## Yerel modeller
+
+İndirmeler isteğe bağlıdır. Modeller ilk kez indirilirken tarayıcı Hugging Face’e bağlanır.
+
+| Model | Yaklaşık indirme | Kullanım |
+| --- | ---: | --- |
+| [MiniLM](https://huggingface.co/Xenova/paraphrase-multilingual-MiniLM-L12-v2/tree/main/onnx) | 137 MB | Çok dilli metin benzerliği |
+| [CLIP](https://huggingface.co/Xenova/clip-vit-base-patch32/tree/main/onnx) | 160 MB | Görüntü benzerliği ve İngilizce açıklamalar |
+| [Whisper tiny](https://huggingface.co/Xenova/whisper-tiny/tree/main/onnx) | 45 MB | Ses kaydından metne geçiş |
+
+İlk iki model için **Ayarlar ve yedekleme** menüsünü aç. Yeni belge veya OCR düzeltmesinden sonra **Dizini güncelle** düğmesini kullan. Renk veya şekil benzerliğinden tıbbi sonuç çıkarma.
+
+**Kütüphane → Ders kaydı** altında ders notunu ve konuşma dilini seç. Yalnızca kullanma iznin olan kayıtları ekle. SRT veya VTT dosyasını doğrudan içe aktarabilirsin. Yerel konuşma tanıma 25 saniyelik parçalarla çalışır. Kaydı dinleyerek eşleşen slaytı ve zaman aralığını düzeltebilirsin. Uzun derslerde 16 bit PCM WAV tercih et. Tarayıcının tamamını çözmesi gereken diğer dosyalarda sınır 180 MB ve 60 dakikadır.
+
+## Sınıf paylaşımı
+
+`npm start` uygulamayı ve `/api/class` uç noktasını 127.0.0.1 üzerinde başlatır. Ayrı yerel kurulumlar birbirini görmez. Aynı sunucuya bağlı iki tarayıcı profiliyle paylaşımı deneyebilirsin.
+
+1. **Sınıf** bölümünde bir takma adla oturum aç. Kurtarma kodunu güvenli bir yerde sakla. Oturum 30 gün sürer. Hesabı kurtardığında önceki oturumlar kapanır.
+2. Sınıf oluştur ve ikinci profilde tek kullanımlık davet koduyla katıl. Davet 24 saat geçerlidir.
+3. Her profilde aynı PDF’yi aç. Bir kaynak işaretini paylaşmadan önce önizlemeyi incele.
+
+Paylaşım isteği üyeyi, sınıfı, katkı türünü, yazdığın mesajı, sınıfa özgü belge sürüm kodunu, sayfayı ve işaretin koordinatlarını taşır. PDF, OCR dökümü, yanlışlar ve ses kayıtları cihazda kalır. Çevrimdışı paylaşımı bağlantı kurulmadan iptal edebilirsin.
+
+SQLite dosyası ilk sınıf isteğinde oluşturulur. Varsayılan konum üretimde `.medfoy-local/class.sqlite`, geliştirmede `tmp/class-dev.sqlite` olur. Konumu `MEDFOY_CLASS_DB` ile değiştirebilirsin. Veritabanını `public` dışında tut. Yedeklerken sunucuyu durdur ve varsa WAL dosyalarını da al.
+
+## Claude ile açıklama
+
+[Örnek ayar dosyasını](../.env.example) `.env.local` adıyla kopyala. Aşağıdaki değerleri sunucuda tanımladıktan sonra uygulamayı yeniden başlat.
+
+| Değişken | Değer |
+| --- | --- |
+| `ANTHROPIC_API_KEY` | Sunucunun sağlayıcı anahtarı |
+| `ANTHROPIC_MODEL` | Görsel girdi ve yapılandırılmış çıktı destekleyen model kimliği |
+| `MEDFOY_ORIGIN` | Port dahil tam site kökeni, örneğin `http://127.0.0.1:3100` |
+| `MEDFOY_ACCESS_TOKENS` | Her kullanıcı için ayrı, virgülle ayrılmış en az 24 karakterlik rastgele erişim kodları |
+
+Yeni bir erişim kodu üretmek için şu komutu kullanabilirsin.
+
+```sh
+node -e "console.log(require('node:crypto').randomBytes(32).toString('hex'))"
+```
+
+Tarayıcıya yalnızca erişim kodunu gir. Sağlayıcı anahtarını sunucuda sakla. Onay verdiğinde soru, soru kökü, mod, ipucu tercihi, en fazla üç kaynak metni ve seçtiysen bir JPEG kesiti sunucu üzerinden Anthropic’e gider. Sağlayıcının veri saklama koşulları geçerlidir.
+
+Erişim kodu başına aynı anda bir istek ve saatte 20 çağrı kabul edilir. Sayaç tek Node sürecinde tutulur. Sağlayıcı çağrısı 25 saniye ve 900 çıktı tokenıyla sınırlıdır.
