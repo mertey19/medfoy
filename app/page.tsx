@@ -69,7 +69,7 @@ const searchTabs = [
     storedId: 0,
     label: 'Şıkkı açıkla',
     placeholder: 'Şıkkı yaz veya yapıştır…',
-    description: 'Bir şıkkın hangi sayfada geçtiğini bul.',
+    description: 'Şıkkı yaz ya da soru görselinden seç. Geçtiği satırı notlarında aç.',
     Icon: ScanLine,
   },
   {
@@ -77,7 +77,7 @@ const searchTabs = [
     storedId: 1,
     label: 'Notlarımda bul',
     placeholder: 'Bir terim veya konu yaz…',
-    description: 'Hatırladığın birkaç kelimeyle ilgili sayfayı bul.',
+    description: 'Bir terim yaz veya hatırladığın şeklin sayfadaki yerini tarif et.',
     Icon: Search,
   },
   {
@@ -85,7 +85,7 @@ const searchTabs = [
     storedId: 2,
     label: 'Notlarıma sor',
     placeholder: 'Sorunu yaz…',
-    description: 'Sorunla ilgili bölümleri notlarında bul.',
+    description: 'Önce ilgili sayfaları bul. İstersen seçtiğin bölümleri Claude’a sor.',
     Icon: MessageSquareText,
   },
 ] as const
@@ -186,6 +186,7 @@ export default function Home() {
   const isLibraryEmpty = libraryRecords && notes.length === 0
   const isIndexing = scopedNotes.some((note) => !note.total || note.ready < note.total)
   const viewTitle = viewTitles[view]
+  const records = view === 'saved' ? savedStudies : searchHistory
   const isSaved =
     !!selectedBlock &&
     savedStudies.some(
@@ -452,7 +453,7 @@ export default function Home() {
     if (!scopedNotes.length) {
       setNotice(
         notes.length
-          ? 'Önce bir kapsam seç.'
+          ? 'Arama yapacağın ders notlarını seç.'
           : 'Arama için ders notu ekle veya örnek kütüphaneyi dene.',
       )
       return
@@ -475,36 +476,34 @@ export default function Home() {
         prior: searchMode === 'ask' ? priorEvidenceIds : [],
       }
       const semantic = boosts(scopedNotes, query).catch(() => {
-        setNotice('Yerel model açılamadı. Arama kelimelerle devam ediyor.')
+        if (searchRequestId.current === requestId)
+          setNotice('Yerel model açılamadı. Arama kelimelerle devam ediyor.')
         return {}
       })
       const results = await search(searchOptions)
       if (searchRequestId.current !== requestId) return
-      setHits([...results])
-      setHasSearched(!!results.length)
+      setHits(results)
+      setHasSearched(results.length > 0)
       const scores = await semantic
       if (searchRequestId.current !== requestId) return
+      let firstHit = results[0]
       if (Object.keys(scores).length) {
         const ranked = await search({ ...searchOptions, boosts: scores })
         if (searchRequestId.current !== requestId) return
-        if (!results.length) results.push(...ranked)
-        else
-          results.push(
-            ...ranked.filter(
-              (candidate) =>
-                !results.some(
-                  (existing) =>
-                    existing.block.documentId === candidate.block.documentId &&
-                    existing.block.pageNumber === candidate.block.pageNumber,
-                ),
-            ),
-          )
-        setHits([...results])
+        // Model yanıtını beklerken öğrencinin açtığı veya elediği sayfaları değiştirme.
+        const seen = new Set(
+          results.map(({ block }) => pageKey(block.documentId, block.pageNumber)),
+        )
+        const extra = ranked.filter(
+          ({ block }) => !seen.has(pageKey(block.documentId, block.pageNumber)),
+        )
+        if (extra.length) setHits((current) => [...current, ...extra])
+        firstHit ??= extra[0]
       }
       setHasSearched(true)
-      await db.history.put(createStudyRecord(results[0]?.block))
+      await db.history.put(createStudyRecord(firstHit?.block))
     } catch (e) {
-      setNotice(errorText(e))
+      if (searchRequestId.current === requestId) setNotice(errorText(e))
     } finally {
       if (searchRequestId.current === requestId) setIsSearching(false)
     }
@@ -517,7 +516,7 @@ export default function Home() {
   }, [])
   async function restoreStudy(record: Study, isReview = false) {
     const note = notes.find((n) => n.id === record.documentId && n.hash === record.version)
-    if (!isReview) {
+    function showSearch() {
       resetSearch()
       setQuery(record.query)
       setActiveTab(savedTab(record.mode))
@@ -526,6 +525,8 @@ export default function Home() {
       setScopeKey(searchScopes.has(record.scope) ? record.scope : '')
       navigateTo('work')
     }
+    if (!isReview) showSearch()
+    const requestId = searchRequestId.current
     if (!note || !record.page || !record.source) {
       if (record.source) setNotice('Bu kaynağın özgün sürümü kütüphanede yok.')
       return
@@ -533,20 +534,15 @@ export default function Home() {
     const savedBlock = (await db.pages.get(pageKey(note.id, record.page)))?.blocks.find(
       (block) => block.evidenceId === record.source && block.versionHash === record.version,
     )
+    if (requestId !== searchRequestId.current) return
     if (!savedBlock) {
       setNotice('Kaydedilen kaynak bulunamadı.')
       return
     }
     if (isReview) {
       await db.saved.update(record.id, { answer: reviewAnswer })
-      setReviewItem(undefined)
-      navigateTo('work')
-      setQuery(record.query)
-      setQuestionStem(record.stem)
-      setActiveTab(savedTab(record.mode))
-      setShowQuestionStem(!!record.stem)
-      setScopeKey(searchScopes.has(record.scope) ? record.scope : '')
-      setPriorEvidenceIds([])
+      if (requestId !== searchRequestId.current) return
+      showSearch()
     }
     setHits([{ block: savedBlock, score: 0, candidate: false }])
     setSelectedHitIndex(0)
@@ -723,7 +719,9 @@ export default function Home() {
             </button>
             <span className="divider" />
             {view === 'work' && !activeTool && <Logo />}
-            <strong className="crumb">{activeTool ? tools[activeTool.name] : viewTitle}</strong>
+            <strong className="crumb">
+              {activeTool ? tools[activeTool.name].title : viewTitle}
+            </strong>
             <div className="grow" />
             <span className="device" title={isOnline ? 'Arama bu cihazda yapılır' : 'Çevrimdışı'}>
               {isOnline ? <i /> : <CloudOff />}
@@ -840,9 +838,7 @@ export default function Home() {
                         <button
                           className="chip"
                           onClick={() => {
-                            setPriorEvidenceIds([])
-                            setHits([])
-                            setHasSearched(false)
+                            resetSearch()
                           }}
                         >
                           Önceki kanıtı kullan <X />
@@ -905,8 +901,8 @@ export default function Home() {
                         ) : (
                           <small>
                             {searchMode === 'find'
-                              ? 'Kelime, görsel veya sayfa düzeniyle ara.'
-                              : "Önce kaynakları bul, ardından Claude'a sor."}
+                              ? 'Örneğin “sağ üstteki iki görsel”'
+                              : 'Hangi bölümlerin gönderileceğini sen seçersin.'}
                           </small>
                         )}
                         <div className="grow" />
@@ -945,7 +941,8 @@ export default function Home() {
                   {isLibraryEmpty && !importingFileName && librarySetup}
                   {isIndexing && hasSearched && (
                     <p className="status">
-                      Bazı sayfalar hâlâ işleniyor. Hazır olduklarında tekrar ara.
+                      Arama yalnızca hazır sayfaları kapsıyor. Diğer sayfalar için biraz sonra
+                      tekrar ara.
                     </p>
                   )}
                   {hasSearched && !selectedBlock && (
@@ -1017,9 +1014,7 @@ export default function Home() {
                         </div>
                         {hideSource ? (
                           <div className="message">
-                            <p>
-                              Yanıtı görmeden önce bu sayfadaki işaretli bölgeyi hatırlamayı dene.
-                            </p>
+                            <p>Bu satırda ne yazıyordu? Hatırlamaya çalış, sonra kesiti aç.</p>
                             <button className="outline" onClick={() => setSourceRevealed(true)}>
                               Kaynak kesitini göster
                             </button>
@@ -1065,7 +1060,7 @@ export default function Home() {
                                 {selectedBlock.corrected
                                   ? 'OCR düzeltildi'
                                   : selectedBlock.confidence < 70
-                                    ? 'Düşük OCR güveni · Kontrol et'
+                                    ? 'Okunan metni kontrol et'
                                     : 'OCR metnini incele'}
                               </button>
                             )}
@@ -1117,11 +1112,9 @@ export default function Home() {
                         <button
                           className="outline follow"
                           onClick={() => {
+                            resetSearch()
                             setPriorEvidenceIds([selectedBlock.evidenceId])
                             setQuery('')
-                            setHasSearched(false)
-                            setHits([])
-                            setSelectedHitIndex(0)
                             searchInput.current?.focus()
                           }}
                         >
@@ -1131,7 +1124,7 @@ export default function Home() {
                       )}
                       {!hideSource && hits.length > 1 && (
                         <>
-                          <h3 className="listTitle">Diğer adaylar</h3>
+                          <h3 className="listTitle">Diğer eşleşmeler</h3>
                           {hits.map(
                             ({ block: alternative }, i) =>
                               i !== selectedHitIndex && (
@@ -1201,10 +1194,10 @@ export default function Home() {
                   ) : (
                     <>
                       {view === 'saved' && <h2 className="listTitle">Yanlışlarım</h2>}
-                      {!(view === 'saved' ? savedStudies : searchHistory).length && (
+                      {!records.length && (
                         <NoRecords saved={view === 'saved'} start={() => navigateTo('work')} />
                       )}
-                      {(view === 'saved' ? savedStudies : searchHistory).map((record) => (
+                      {records.map((record) => (
                         <div className="row file record" key={record.id}>
                           <button
                             className="grow left"
@@ -1399,16 +1392,17 @@ export default function Home() {
         {dialog === 'help' && (
           <Modal title="MedFöy nasıl kullanılır?" close={() => setDialog(null)}>
             <p>
-              Notlarını ekle. Şıkkı yaz veya soru görselini yapıştır. Görselde arayacağın alanı
-              seçip okunan metni düzeltebilirsin.
+              Bir ders notu ekledikten sonra şıkkı arama kutusuna yapıştır. Soru bir görseldeyse
+              şıkkın etrafına bir kutu çiz. Aramadan önce okunan metni kontrol et.
             </p>
             <p>
-              “Notlarımda bul” ile kelime veya slayt düzeni arayabilirsin. Bir ifadenin notlarında
-              geçmesi, şıkkın doğru olduğunu göstermez.
+              Sayfayı hatırlıyor ama terimi çıkaramıyorsan “Notlarımda bul” sekmesinde “sağ üstteki
+              iki görsel” gibi bir tarif dene. Şıkkı değerlendirirken “Sayfada göster” ile önceki ve
+              sonraki satırları da oku.
             </p>
             <p>
-              Ctrl + K aramaya döner. Enter arar, Shift + Enter yeni satır ekler. Esc okuyucuyu
-              kapatır.
+              Aramaya dönmek için Ctrl + K (Mac’te ⌘ + K), aramak için Enter tuşuna bas. Shift +
+              Enter ile yeni satır açabilir, Esc ile okuyucuyu kapatabilirsin.
             </p>
             <p>Notların bu tarayıcıda tutulur. Gerçek hasta verisi veya kişisel bilgi ekleme.</p>
             {!isLibraryEmpty && (

@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { writeFileSync, mkdirSync } from 'node:fs'
+import { writeFileSync, mkdirSync, readFileSync } from 'node:fs'
 type Box = { x: number; y: number; width: number; height: number }
 function rotate({ x, y, width, height }: Box): Box {
   return { x: 1 - y - height, y: x, width: height, height: width }
@@ -12,29 +12,25 @@ function iou(a: Box, b: Box) {
 }
 test.use({ viewport: { width: 1366, height: 902 }, deviceScaleFactor: 1.5 })
 test('5 konum × özgün / dönük / CropBox × 3 görünüm', async ({ page }) => {
-  const points: [string, number, number, number][] = [
-    ['Alfa', 69, 72, 45.59],
-    ['Beta', 643, 72, 52.27],
-    ['Gama', 69, 438, 65.59],
-    ['Delta', 643, 438, 57.81],
-    ['Sigma', 367, 251, 67.81],
-  ]
+  const pages: (Box & { word: string })[][] = JSON.parse(
+    readFileSync('tmp/pdfs/corners.json', 'utf8'),
+  )
+  expect(pages.map((points) => points.length)).toEqual([5, 5, 5])
   const scores: number[] = []
   await page.goto('/')
   await page.locator('#files').setInputFiles('tmp/pdfs/corners.pdf')
   await expect(page.getByText(/3\/3 sayfa hazır/).first()).toBeVisible({ timeout: 20000 })
   for (const num of [1, 2, 3])
-    for (const [word, x, y, width] of points) {
+    for (const { word, x, y, width, height } of pages[num - 1]) {
       const cut = num === 3
-      // Registered Arial font ascent/descent from ReportLab, independent of PDF.js.
       let box = {
         x: (x - (cut ? 40 : 0)) / (cut ? 720 : 800),
-        y: (y - 14.56 - (cut ? 30 : 0)) / (cut ? 440 : 500),
+        y: (y - (cut ? 30 : 0)) / (cut ? 440 : 500),
         width: width / (cut ? 720 : 800),
-        height: 18.77 / (cut ? 440 : 500),
+        height: height / (cut ? 440 : 500),
       }
       if (num === 2) box = rotate(box)
-      await page.getByLabel('Arama', { exact: true }).fill(word + num)
+      await page.getByLabel('Arama', { exact: true }).fill(word)
       await page.getByRole('button', { name: 'Kaynağı bul', exact: true }).click()
       await page.getByRole('button', { name: 'Sayfada göster' }).click()
       const full = page.getByTestId('full')

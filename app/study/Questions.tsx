@@ -230,7 +230,7 @@ export function Archive({ screen }: { screen: Screen }) {
         </button>
       </Heading>
       <div className="vPanel">
-        <p>Çıkmış soruları ayrı sakla. Bu dosyalar kendi yanıtlarına kanıt olarak kullanılmaz.</p>
+        <p>Sınav dosyaları ayrı saklanır. Şıklar yalnızca ders notlarında aranır.</p>
         <input
           type="file"
           hidden
@@ -375,6 +375,18 @@ function MatchPicker({
     </Modal>
   )
 }
+function explainMatch(effect: ReturnType<typeof outcome>, relation: boolean | null) {
+  if (effect === 'conflict')
+    return 'Notlarda bu ifadeyi hem destekleyen hem de çürüten bölümler var.'
+  if (effect === 'unknown') return 'Bu şıkkı değerlendirmek için notlarda yeterli bilgi yok.'
+  if (relation === null) return 'Bu bilgiyle sorunun istediği seçeneği belirleyemiyoruz.'
+  if (effect === 'no' && relation) return 'Soru yanlış ifadeyi arıyor. Bu şık notla çelişiyor.'
+  if (effect === 'yes' && !relation) return 'Bu ifade notta geçiyor ama soru yanlış olanı arıyor.'
+  return relation
+    ? 'Bu ifade notla ve soru köküyle uyumlu.'
+    : 'Bu şık notla çeliştiği için soruya uymuyor.'
+}
+
 function Proof({
   option,
   question,
@@ -423,20 +435,14 @@ function Proof({
         <span className="pill">{decisionLabels[effect]}</span>
       </div>
       <p>
-        {relation === null
-          ? 'Kökle ilişkisi belirsiz'
-          : relation
-            ? 'Kökün koşulunu karşılıyor'
-            : 'Kökün koşulunu karşılamıyor'}{' '}
-        ·{' '}
-        {effect === 'conflict'
-          ? 'Karşıt ifadeler bulundu.'
-          : effect === 'unknown'
-            ? 'Eşleşme tek başına yeterli değil.'
-            : effect === 'yes'
-              ? 'Notta aynı ifade var.'
-              : 'Notta bu koşul farklı.'}{' '}
-        {primaryEvidence?.word && <strong>Belirleyici ifade “{primaryEvidence.word}”</strong>}
+        {explainMatch(effect, relation)}
+        {effect === 'no' && primaryEvidence?.old && primaryEvidence.replacement && (
+          <>
+            {' '}
+            Şıkta <strong>“{primaryEvidence.old}”</strong>, notta{' '}
+            <strong>“{primaryEvidence.replacement}”</strong> yazıyor.
+          </>
+        )}
       </p>
       {primaryEvidence && <Citation source={primaryEvidence.source} compact />}
       <div className="row wrap">
@@ -584,6 +590,9 @@ function QuestionForm({
   const currentQuestion = liveQuestion(snapshot, notes),
     answerResolution = resolution(currentQuestion),
     revealed = isSubmitted && !hintOnly
+  const selected = currentQuestion.options.find((option) => option.letter === selectedOption)
+  const mapSource = mainLink(selected ?? currentQuestion.options[0])?.source
+  const classSource = mapSource ?? currentQuestion.options.map(mainLink).find(Boolean)?.source
   const similarQuestions = allQuestions.filter(
     (t) =>
       t.id !== question.id &&
@@ -654,13 +663,7 @@ function QuestionForm({
     )
     await db.attempts.put(submittedAttempt)
     setIsSubmitted(true)
-    notify(
-      hintOnly
-        ? 'Deneme kaydedildi.'
-        : submittedAttempt.review
-          ? 'Deneme tekrara eklendi.'
-          : 'Deneme kaydedildi.',
-    )
+    notify(!hintOnly && submittedAttempt.review ? 'Tekrar listene eklendi.' : 'Deneme kaydedildi.')
   }
   return (
     <>
@@ -686,9 +689,7 @@ function QuestionForm({
             </label>
           </div>
           {screen.capture && !question.origin && (
-            <small>
-              Kaydettiğinde yalnızca seçtiğin soru görseli cihazında soru arşivine eklenir.
-            </small>
+            <small>Seçtiğin soru görseli bu cihazdaki arşive kaydedilecek.</small>
           )}
           {!question.origin && (
             <label>
@@ -707,8 +708,8 @@ function QuestionForm({
           {question.origin && <Citation source={question.origin} compact />}
           {screen.draft && (
             <small>
-              {screen.draft === 'weak' ? 'Düşük OCR güveni. ' : ''}Kök, öncüller ve seçenekleri
-              özgün sayfayla karşılaştır. Eksik seçenek eklenmez.
+              {screen.draft === 'weak' && 'Bazı kelimeler yanlış okunmuş olabilir. '}
+              Soru kökünü ve şıkları asıl sayfayla karşılaştır. Eksik şık varsa aşağıdan ekle.
             </small>
           )}
           <label>
@@ -809,8 +810,8 @@ function QuestionForm({
           )}
           {similarQuestions.length > 0 && (
             <p>
-              Benzer kayıt var. Kayıtlar birleştirilmez. Aynı yıl, sınav kimliği ve numarası tek
-              olay sayılır.
+              Arşivde benzer bir soru var. Yıl, sınav kimliği ve soru numarası aynıysa haritada bu
+              soru bir kez sayılır.
             </p>
           )}
           <div className="row wrap">
@@ -912,8 +913,8 @@ function QuestionForm({
             )}
             {hintOnly && (
               <p>
-                Önce kökteki koşulu, sonra her şıktaki sayı, birim ve sıralama ifadelerini
-                karşılaştır.
+                Soru doğru ifadeyi mi, yanlış olanı mı arıyor? Şıklardaki sayılara, birimlere ve “en
+                sık” gibi ifadelere dikkat et.
               </p>
             )}
             {hintOnly && isSubmitted && (
@@ -972,44 +973,28 @@ function QuestionForm({
               Tekrara ekle
             </button>
           )}
-          {revealed &&
-            mainLink(
-              currentQuestion.options.find((o) => o.letter === selectedOption) ??
-                currentQuestion.options[0],
-            ) && (
-              <button
-                className="outline"
-                onClick={() =>
-                  openTool({
-                    name: 'map',
-                    source: mainLink(
-                      currentQuestion.options.find((o) => o.letter === selectedOption) ??
-                        currentQuestion.options[0],
-                    )?.source,
-                  })
-                }
-              >
-                Sınav haritasına git
-              </button>
-            )}
-          {revealed &&
-            currentQuestion.kind === 'archive' &&
-            currentQuestion.options.some((o) => mainLink(o)) && (
-              <button
-                className="outline"
-                onClick={() =>
-                  openTool({
-                    name: 'class',
-                    question: currentQuestion,
-                    source:
-                      mainLink(currentQuestion.options.find((o) => o.letter === selectedOption))
-                        ?.source ?? currentQuestion.options.map(mainLink).find(Boolean)?.source,
-                  })
-                }
-              >
-                Soru bağlantısını sınıf için önizle
-              </button>
-            )}
+          {revealed && mapSource && (
+            <button
+              className="outline"
+              onClick={() => openTool({ name: 'map', source: mapSource })}
+            >
+              Sınav haritasına git
+            </button>
+          )}
+          {revealed && currentQuestion.kind === 'archive' && classSource && (
+            <button
+              className="outline"
+              onClick={() =>
+                openTool({
+                  name: 'class',
+                  question: currentQuestion,
+                  source: classSource,
+                })
+              }
+            >
+              Soru bağlantısını sınıf için önizle
+            </button>
+          )}
           <button
             className="danger"
             onClick={async () => {

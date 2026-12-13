@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { ArrowUpRight, ChevronLeft, ChevronRight } from 'lucide-react'
 import { type Source } from '@/lib/study'
-import { type Screen, useDesk, tools, icons, CurrentTool } from './Desk'
+import { type Screen, useDesk, tools, CurrentTool } from './Desk'
 import { Archive, Autopsy } from './Questions'
 import { Vision } from './Vision'
 import { Practice } from './Practice'
@@ -12,26 +12,31 @@ import { Planner } from './Planner'
 import { Audio } from './Audio'
 import { Classroom } from './Classroom'
 import { ExamMap } from './ExamMap'
-const menus: Record<string, Screen['name'][]> = {
+import type { View } from '../Workspace'
+
+type Menu = View | 'reader' | 'exam'
+const menus: Record<Menu, Screen['name'][]> = {
+  history: [],
   work: ['question', 'archive', 'vision'],
   notes: ['archive', 'map', 'vision', 'audio', 'diff', 'cards'],
   saved: ['review', 'practice', 'plan', 'cards'],
   reader: ['map', 'practice', 'vision', 'cards', 'audio', 'diff', 'class'],
   exam: ['archive'],
 }
-const descriptions: Record<keyof typeof tools, string> = {
-  question: 'Tüm şıkları karşılaştır',
-  archive: 'Sınav arşivini incele',
-  vision: 'Benzer görselleri bul',
-  map: 'Soru dağılımını gör',
-  review: 'Hatalarını karşılaştır',
-  practice: 'Görsel üzerinden çalış',
-  plan: 'Kalan süreyi planla',
-  cards: 'Kesitlerden kart hazırla',
-  audio: 'Sesi slaytla eşleştir',
-  diff: 'Değişen sayfaları bul',
-  class: 'İşaretlerini paylaş',
-}
+
+const screens = {
+  question: Autopsy,
+  archive: Archive,
+  vision: Vision,
+  map: ExamMap,
+  practice: Practice,
+  review: Review,
+  plan: Planner,
+  cards: Cards,
+  audio: Audio,
+  diff: Difference,
+  class: Classroom,
+} satisfies Record<Screen['name'], React.ComponentType<{ screen: Screen }>>
 
 function ReaderTools({ children }: { children: ReactNode }) {
   const toolList = useRef<HTMLDivElement>(null)
@@ -80,23 +85,23 @@ function ReaderTools({ children }: { children: ReactNode }) {
   )
 }
 
-export function Shortcuts({ view, source }: { view: string; source?: Source }) {
+export function Shortcuts({ view, source }: { view: Menu; source?: Source }) {
   const { openTool } = useDesk()
-  if (!menus[view]) return null
+  if (!menus[view].length) return null
   const reader = view === 'reader' || view === 'exam'
   const buttons = menus[view].map((name) => {
-    const Icon = icons[name]
+    const { title, Icon, description } = tools[name]
     return (
       <button
         key={name}
         onClick={() => openTool({ name, source })}
-        aria-label={tools[name]}
+        aria-label={title}
         data-tool={name}
       >
         {reader ? (
           <>
             <Icon />
-            {tools[name]}
+            {title}
           </>
         ) : (
           <>
@@ -104,8 +109,8 @@ export function Shortcuts({ view, source }: { view: string; source?: Source }) {
               <Icon />
             </span>
             <span className="toolText">
-              <strong>{tools[name]}</strong>
-              <small>{descriptions[name]}</small>
+              <strong>{title}</strong>
+              <small>{description}</small>
             </span>
             <ArrowUpRight className="toolArrow" />
           </>
@@ -116,37 +121,12 @@ export function Shortcuts({ view, source }: { view: string; source?: Source }) {
   if (view === 'reader') return <ReaderTools>{buttons}</ReaderTools>
   return <div className={'shortcuts view-' + view + (reader ? '' : ' toolsGrid')}>{buttons}</div>
 }
+
 export function Studio({ screen }: { screen: Screen }) {
+  const Tool = screens[screen.name]
   return (
     <CurrentTool.Provider value={screen.name}>
-      <ToolScreen screen={screen} />
+      <Tool screen={screen} />
     </CurrentTool.Provider>
   )
-}
-
-function ToolScreen({ screen }: { screen: Screen }) {
-  switch (screen.name) {
-    case 'archive':
-      return <Archive screen={screen} />
-    case 'question':
-      return <Autopsy screen={screen} />
-    case 'vision':
-      return <Vision screen={screen} />
-    case 'practice':
-      return <Practice screen={screen} />
-    case 'diff':
-      return <Difference screen={screen} />
-    case 'cards':
-      return <Cards screen={screen} />
-    case 'review':
-      return <Review />
-    case 'plan':
-      return <Planner screen={screen} />
-    case 'audio':
-      return <Audio screen={screen} />
-    case 'class':
-      return <Classroom screen={screen} />
-    case 'map':
-      return <ExamMap screen={screen} />
-  }
 }

@@ -205,32 +205,42 @@ export const decisionLabels = {
   unknown: 'Kanıt yetersiz',
   conflict: 'Kaynaklar çelişiyor',
 }
-export function outcome(o: Option) {
-  const set = new Set(
-    o.links.filter((l) => l.review !== 'rejected' && l.quote).map((l) => l.effect),
+export function outcome(option: Option) {
+  const effects = new Set(
+    option.links
+      .filter((link) => link.review !== 'rejected' && link.quote)
+      .map((link) => link.effect),
   )
-  return set.has('yes') ? (set.has('no') ? 'conflict' : 'yes') : set.has('no') ? 'no' : 'unknown'
+  if (effects.has('yes') && effects.has('no')) return 'conflict'
+  if (effects.has('yes')) return 'yes'
+  if (effects.has('no')) return 'no'
+  return 'unknown'
 }
-export function againstStem(q: Question, o: Option) {
-  const result = outcome(o)
-  if (!q.stem.trim() || result === 'unknown' || result === 'conflict') return null
-  const stem = normalize(q.stem)
-  if (
-    /\b(en sik|en az|ilk|en cok|en fazla|en yaygin)\b/.test(stem) &&
-    !o.links.some(
-      (l) =>
-        l.review !== 'rejected' &&
-        normalize(l.quote).includes(
-          stem.match(/\b(en sik|en az|ilk|en cok|en fazla|en yaygin)\b/)![0],
-        ),
-    )
-  )
-    return null
+
+export function againstStem(question: Question, option: Option) {
+  const result = outcome(option)
+  if (result === 'unknown' || result === 'conflict') return null
+  const stem = normalize(question.stem)
   if (!/\b(hangi\w*|dogru\w*|yanlis\w*|degil\w*|beklenme\w*)\b/.test(stem)) return null
-  return /\b(yanlis\w*|degil\w*|beklenme\w*|gorulme\w*|olamaz|yoktur|bulunma\w*)\b/.test(stem)
-    ? result === 'no'
-    : result === 'yes'
+
+  // “İlk” veya “en sık” gibi bir koşul, şıkkı destekleyen ya da çürüten alıntıda da geçmeli.
+  const qualifier = stem.match(/\b(en sik|en az|ilk|en cok|en fazla|en yaygin)\b/)?.[0]
+  if (qualifier) {
+    const hasQualifier = option.links.some(
+      (link) =>
+        link.review !== 'rejected' &&
+        link.effect === result &&
+        (' ' + normalize(link.quote) + ' ').includes(' ' + qualifier + ' '),
+    )
+    if (!hasQualifier) return null
+  }
+
+  const negative = /\b(yanlis\w*|degil\w*|beklenme\w*|gorulme\w*|olamaz|yoktur|bulunma\w*)\b/.test(
+    stem,
+  )
+  return result === (negative ? 'no' : 'yes')
 }
+
 export function resolution(q: Question) {
   const relations = q.options.map((o) => againstStem(q, o))
   const certain =

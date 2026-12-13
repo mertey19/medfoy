@@ -28,19 +28,37 @@ import { type Source, type Question, hasSource, pageRef } from '@/lib/study'
 import { db } from '@/lib/storage'
 import { clamp, locationOf } from '@/lib/geometry'
 import { Paper } from '../Paper'
+
 export const tools = {
-  question: 'Şık Otopsisi',
-  archive: 'Çıkmış sorular',
-  map: 'Sınav haritası',
-  vision: 'Görsel hafıza',
-  practice: 'Pratik sınav',
-  review: 'Karıştırma haritası',
-  plan: 'Final planı',
-  class: 'Sınıf',
-  audio: 'Ders kaydı',
-  diff: 'Sürüm farkı',
-  cards: 'Kaynak kartları',
+  question: {
+    title: 'Şık Otopsisi',
+    Icon: ListChecks,
+    description: 'Her şıkkı notlarla karşılaştır',
+  },
+  archive: { title: 'Çıkmış sorular', Icon: Files, description: 'Geçmiş sınavlardan soru aç' },
+  map: { title: 'Sınav haritası', Icon: ChartColumn, description: 'Hangi sayfadan soru çıkmış?' },
+  vision: { title: 'Görsel hafıza', Icon: Images, description: 'Bir şekli tarif et veya yükle' },
+  practice: {
+    title: 'Pratik sınav',
+    Icon: ScanEye,
+    description: 'Etiketleri kapatıp kendini sına',
+  },
+  review: {
+    title: 'Karıştırma haritası',
+    Icon: Layers3,
+    description: 'Karıştırdığın kavramları gör',
+  },
+  plan: { title: 'Final planı', Icon: AlarmClock, description: 'Kalan zamanı derslere ayır' },
+  class: { title: 'Sınıf', Icon: Users, description: 'Sayfada bir yer işaretle' },
+  audio: { title: 'Ders kaydı', Icon: Mic, description: 'Slaytın anlatıldığı anı dinle' },
+  diff: { title: 'Sürüm farkı', Icon: GitCompare, description: 'İki PDF’de neler değişmiş?' },
+  cards: {
+    title: 'Kaynak kartları',
+    Icon: NotebookTabs,
+    description: 'Seçtiğin kesitleri gözden geçir',
+  },
 }
+
 export type Screen = {
   name: keyof typeof tools
   source?: Source
@@ -51,19 +69,6 @@ export type Screen = {
   draft?: string
   start?: number
   capture?: File
-}
-export const icons = {
-  question: ListChecks,
-  archive: Files,
-  map: ChartColumn,
-  vision: Images,
-  practice: ScanEye,
-  review: Layers3,
-  plan: AlarmClock,
-  class: Users,
-  audio: Mic,
-  diff: GitCompare,
-  cards: NotebookTabs,
 }
 
 export const CurrentTool = createContext<Screen['name']>('question')
@@ -83,7 +88,7 @@ export const useDesk = () => useContext(Desk)!
 export function Heading({ children, title }: { children?: ReactNode; title: string }) {
   const { closeTool } = useDesk()
   const name = useContext(CurrentTool)
-  const Icon = icons[name]
+  const { Icon } = tools[name]
   return (
     <div className="vHeading">
       <button className="back" onClick={closeTool}>

@@ -5,31 +5,42 @@ import type { Scan, SearchInput, Hit } from './types'
 const measure = /^(\d+(\.\d+)?|mg|ml|mm|cm|g|kg|μg|mcg|dl|μl|mmol|mol|%)$/
 const minus =
   /\b(degil\w*|yok\w*|beklenme\w*|gorulme\w*|yanlis\w*|bulunma\w*|negatif|izlenme\w*|olmaz|not|absent)\b/
-const spatial = /\b(sag|sol|ust|alt|orta|ustte|altta|sagda|solda)\b/g
+// Konum eklerini yalnızca sayfa tariflerinde ayır. Örneğin "sağ" bir terimin parçası da olabilir.
+const direction = /^(sag|sol|ust|alt|orta)(?:da|de|ta|te)?(?:ki)?$/
+
+function layoutHints(phrase: string) {
+  const picture = /\b(gorsel|goruntu|sekil|sekl|resim|resm|fotograf|mikroskop|grafik|sema)\w*/.test(
+    phrase,
+  )
+  const table = /\b(tablo|satir)\w*/.test(phrase)
+  const pair = picture && /\b(iki|yan yana|cift)\b/.test(phrase)
+  const hasLayout = picture || table || /\b(sl[aıi]yt|sayfa|kose|yerlesim)/.test(phrase)
+  const place = new Set<string>()
+  const query = terms(
+    phrase.replace(
+      /\b(yan yana|goruntuyu|goruntuleri|gorseli|fotografi|resmi|tablosu|slaytti|seklin|neredeydi|tablo\w*|satir\w*)\b/g,
+      ' ',
+    ),
+  ).filter((word) => {
+    if (picture && ['iki', 'cift', 'gorsel'].includes(word)) return false
+    const match = hasLayout && direction.exec(word)
+    if (!match) return true
+    place.add(match[1])
+    return false
+  })
+  return { picture, table, pair, query, place: [...place] }
+}
+
 function strength(q: string[], words: string[]) {
   return q.reduce((s, t) => s + words.reduce((m, w) => Math.max(m, near(t, w)), 0), 0)
 }
 export function rank(pages: Scan[], input: SearchInput) {
   const notes = new Map(input.notes.map((n) => [n.id, n]))
   const phrase = normalize(input.query.replace(/^[A-Ea-e][.)-]\s*/, ''))
-  const picture = /\b(gorsel|goruntu|sekil|resim|fotograf|mikroskop|grafik|sema)\w*/.test(phrase)
-  const table = /\b(tablo|satir)\w*/.test(phrase)
-  const place =
-    picture || table || /\b(sl[aıi]yt|sayfa|kose|yerlesim)/.test(phrase)
-      ? (phrase.match(spatial)?.map((w) => w.replace(/(da|te|ta)$/, '')) ?? [])
-      : []
-  const pair = /(iki |yan yana|cift)/.test(phrase) && picture
-  const query = terms(
-    phrase.replace(
-      /\b(yan yana|goruntuyu|goruntuleri|gorseli|fotografi|resmi|tablosu|slaytti|seklin|neredeydi|tablo\w*|satir\w*)\b/g,
-      ' ',
-    ),
-  ).filter((w) => {
-    if (picture && ['iki', 'cift', 'gorsel'].includes(w)) return false
-    return !place.length || !/^(sag|sol|ust|alt|orta)(da|te|ta)?$/.test(w)
-  })
+  const { picture, table, pair, query, place } = layoutHints(phrase)
   const pairs = quantities(phrase)
   const stem = terms(input.stem)
+  const negated = minus.test(phrase)
   const limits = terms(phrase).filter((w) => measure.test(w))
   const prior = new Set(input.prior)
   const hits: Hit[] = []
@@ -91,8 +102,10 @@ export function rank(pages: Scan[], input: SearchInput) {
       )
         continue
       if (limits.some((l) => !words.includes(l) && !context.includes(l))) continue
-      if (pairs.length && pairs.some((p) => !quantities(body + ' ' + b.context).includes(p)))
-        continue
+      if (pairs.length) {
+        const amounts = quantities(body + ' ' + b.context)
+        if (pairs.some((pair) => !amounts.includes(pair))) continue
+      }
       if (!main && !side && !metaScore && !spatialMatch && !prev && !semantic && !viaStem) continue
       let score =
         main * 3 +
@@ -107,15 +120,12 @@ export function rank(pages: Scan[], input: SearchInput) {
       // A short follow-up often repeats no subject. Keep its explicitly linked passage
       // ahead of isolated matching words on unrelated slides.
       score += pos * 1.4 + (prev ? (query.length < 3 ? 10 : 4) : 0) + semantic
-      if (minus.test(phrase) !== minus.test(body) && main > 0) score -= 2.7
+      const polarityChanged = negated !== minus.test(body)
+      if (polarityChanged && main > 0) score -= 2.7
       if (b.confidence !== null && b.confidence < 60 && !b.corrected) score -= 0.55
       if (score <= 0 && !spatialMatch) continue
       const candidate =
-        (!exact &&
-          (main < query.length * 0.72 ||
-            !query.length ||
-            !main ||
-            minus.test(phrase) !== minus.test(body))) ||
+        (!exact && (main < query.length * 0.72 || !query.length || !main || polarityChanged)) ||
         (query.length <= 1 && pages.length > 1)
       if (!best || best.score < score)
         best = {

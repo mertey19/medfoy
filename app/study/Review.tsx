@@ -136,21 +136,14 @@ export function Review() {
   const [expandedAttemptId, setExpandedAttemptId] = useState('')
   const [displayLimit, setDisplayLimit] = useState(20)
   const groups = [
-    attempts,
-    stats.confident,
-    stats.uncertain,
-    stats.repeated.flat(),
-    attempts.filter((a) => a.correct === null),
-    attempts.filter((a) => a.review),
+    { label: 'Tümü', items: attempts },
+    { label: 'Emindim ama yanıldım', items: stats.confident },
+    { label: 'Doğru ama kararsızdım', items: stats.uncertain },
+    { label: 'Tekrar karıştırdım', items: stats.repeated.flat() },
+    { label: 'Puanlanamadı', items: attempts.filter((a) => a.correct === null) },
+    { label: 'Tekrara eklenenler', items: attempts.filter((a) => a.review) },
   ]
-  const labels = [
-    'Tümü',
-    'Emin olduğu halde yanlış',
-    'Doğru ama kararsız',
-    'Tekrarlanan karışıklık',
-    'Puanlanamadı',
-    'Tekrara eklenenler',
-  ]
+  const visibleAttempts = groups[filterIndex].items
   return (
     <>
       <Heading title="Karıştırma haritası">
@@ -173,18 +166,19 @@ export function Review() {
           <div className="stat">{stats.guessed.length}</div>
         </div>
         <div className="vPanel">
-          <small>Tekrarlanan kavram çifti</small>
+          <small>Tekrar karıştırdığım kavram çiftleri</small>
           <div className="stat">{stats.repeated.length}</div>
         </div>
       </div>
       <p>
-        {saved.length} ayrı kaydın Yanlışlarım listesinde. Puanlanamayan denemeler orana katılmaz.
-        Yanıtı seçerek dayanakları karşılaştır.
+        {saved.length > 0 && `Yanlışlarım listende ${saved.length} kayıt var. `}
+        Puanlanamayan sorular hata oranına katılmaz. Bir yanıtı açarak iki kavramı yan yana
+        inceleyebilirsin.
       </p>
       <div className="switches">
-        {groups.map((g, i) => (
+        {groups.map(({ label, items }, i) => (
           <button
-            key={i}
+            key={label}
             aria-pressed={filterIndex === i}
             onClick={() => {
               setFilterIndex(i)
@@ -192,14 +186,18 @@ export function Review() {
               setExpandedAttemptId('')
             }}
           >
-            {labels[i]} · {g.length}
+            {label} · {items.length}
           </button>
         ))}
       </div>
-      {!groups[filterIndex].length && (
-        <p>Bu grupta kayıt yok. Şık Otopsisi veya bir pratik istasyonuyla başlayabilirsin.</p>
+      {!visibleAttempts.length && (
+        <p>
+          {attempts.length
+            ? 'Bu filtreye uyan yanıt yok.'
+            : 'İlk yanıtını Şık Otopsisi veya Pratik sınav ekranında kaydet.'}
+        </p>
       )}
-      {groups[filterIndex].slice(0, displayLimit).map((attempt) => (
+      {visibleAttempts.slice(0, displayLimit).map((attempt) => (
         <div className="stack" key={attempt.id}>
           <button
             className="vList"
@@ -221,7 +219,7 @@ export function Review() {
           )}
         </div>
       ))}
-      {groups[filterIndex].length > displayLimit && (
+      {visibleAttempts.length > displayLimit && (
         <button onClick={() => setDisplayLimit(displayLimit + 20)}>Daha fazla</button>
       )}
     </>
