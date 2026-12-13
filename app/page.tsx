@@ -1,0 +1,1442 @@
+'use client'
+import { useLiveQuery } from 'dexie-react-hooks'
+import { useState, useRef, useEffect, useCallback, useEffectEvent } from 'react'
+import {
+  ArrowRight,
+  HardDrive,
+  LockKeyhole,
+  CornerDownLeft,
+  Bookmark,
+  Check,
+  ChevronDown,
+  ChevronRight,
+  CircleHelp,
+  CloudOff,
+  FileSearch,
+  FileText,
+  FolderOpen,
+  History,
+  ImagePlus,
+  LoaderCircle,
+  MessageSquareText,
+  PanelLeftOpen,
+  PanelLeftClose,
+  Plus,
+  ScanLine,
+  Search,
+  Settings2,
+  Tag,
+  Trash2,
+  X,
+  Layers,
+} from 'lucide-react'
+import { db } from '@/lib/storage'
+import { addNote, resume } from '@/lib/ingest'
+import { search } from '@/lib/search'
+import { boosts } from '@/lib/models'
+import {
+  blank,
+  type Note,
+  type Hit,
+  type ReaderTarget,
+  type Scan,
+  type Study,
+  type Block,
+  type Place,
+  pageKey,
+  regionNames,
+  errorText,
+  size,
+} from '@/lib/types'
+import { locationOf } from '@/lib/geometry'
+import { Paper } from './Paper'
+import { flush } from '@/lib/queue'
+import { Desk, tools, type Screen } from './study/Desk'
+import { Studio, Shortcuts } from './study/Studio'
+import { Crop } from './Crop'
+import { Explain } from './Explain'
+import { Settings } from './Settings'
+import { Reader } from './Reader'
+import { Manage, NoteList, Tree, Regions, scopes, folders } from './Library'
+import { Logo, Modal, ThemeSwitch } from './Common'
+import { Navigation, NoRecords, StartLibrary, useWorkspaceLayout, type View } from './Workspace'
+
+const hasSearchTerms = (text: string) => /[\p{L}\d]/u.test(text)
+// These numeric IDs also appear in saved searches and older .mfy backups.
+const searchTabs = [
+  {
+    mode: 'option',
+    storedId: 0,
+    label: 'Şıkkı açıkla',
+    placeholder: 'Şıkkı yaz veya yapıştır…',
+    description: 'Bir şıkkın hangi sayfada geçtiğini bul.',
+    Icon: ScanLine,
+  },
+  {
+    mode: 'find',
+    storedId: 1,
+    label: 'Notlarımda bul',
+    placeholder: 'Bir terim veya konu yaz…',
+    description: 'Hatırladığın birkaç kelimeyle ilgili sayfayı bul.',
+    Icon: Search,
+  },
+  {
+    mode: 'ask',
+    storedId: 2,
+    label: 'Notlarıma sor',
+    placeholder: 'Sorunu yaz…',
+    description: 'Sorunla ilgili bölümleri notlarında bul.',
+    Icon: MessageSquareText,
+  },
+] as const
+
+type SearchTab = (typeof searchTabs)[number]
+
+function savedTab(storedId: number): SearchTab {
+  return searchTabs.find((tab) => tab.storedId === storedId) ?? searchTabs[0]
+}
+
+const viewTitles: Record<View, string> = {
+  work: 'Çalışma alanı',
+  notes: 'Tüm notlarım',
+  history: 'Geçmiş',
+  saved: 'Tekrar',
+}
+
+function readerTargetFor(block: Block): ReaderTarget {
+  return {
+    id: block.documentId,
+    hash: block.versionHash,
+    page: block.pageNumber,
+    block,
+  }
+}
+
+let indexingResumed = false
+export default function Home() {
+  const libraryRecords = useLiveQuery(() => db.notes.orderBy('created').reverse().toArray())
+  const searchHistory =
+    useLiveQuery(() => db.history.orderBy('created').reverse().limit(100).toArray()) ?? []
+  const audioBytes =
+    useLiveQuery(async () =>
+      (await db.recordings.toArray()).reduce(
+        (total, recording) => total + (recording.store === 'missing' ? 0 : recording.size),
+        0,
+      ),
+    ) ?? 0
+  const savedStudies = useLiveQuery(() => db.saved.orderBy('created').reverse().toArray()) ?? []
+  const documents = libraryRecords ?? [],
+    notes = documents.filter((note) => !note.exam),
+    searchScopes = scopes(notes)
+  const [activeTab, setActiveTab] = useState<SearchTab>(searchTabs[0])
+  const searchMode = activeTab.mode
+  const [query, setQuery] = useState('')
+  const [questionStem, setQuestionStem] = useState('')
+  const [hintOnly, setHintOnly] = useState(false)
+  const [showQuestionStem, setShowQuestionStem] = useState(false)
+  const [hits, setHits] = useState<Hit[]>([])
+  const [isSearching, setIsSearching] = useState(false)
+  const [hasSearched, setHasSearched] = useState(false)
+  const [selectedHitIndex, setSelectedHitIndex] = useState(0)
+  const [sourceRevealed, setSourceRevealed] = useState(false)
+  const [scopeKey, setScopeKey] = useState('')
+  const [customNoteIds, setCustomNoteIds] = useState<string[]>([])
+  const [view, setView] = useState<View>('work')
+  const [isDraggingFiles, setIsDraggingFiles] = useState(false)
+  const [dialog, setDialog] = useState<'help' | 'settings' | 'scope' | 'group' | null>(null)
+  const [readerTarget, setReaderTarget] = useState<ReaderTarget>()
+  const [reviewItem, setReviewItem] = useState<Study>()
+  const [reviewAnswer, setReviewAnswer] = useState('')
+  const [questionImage, setQuestionImage] = useState<File>()
+  const [managedNoteId, setManagedNoteId] = useState('')
+  const [regionEditor, setRegionEditor] = useState<{ scan: Scan; initial?: string }>()
+  const [notice, setNotice] = useState('')
+  const [importingFileName, setImportingFileName] = useState('')
+  const [hasPersistentStorage, setHasPersistentStorage] = useState<boolean>()
+  const [isOnline, setIsOnline] = useState(true)
+  const [priorEvidenceIds, setPriorEvidenceIds] = useState<string[]>([])
+  const searchInput = useRef<HTMLTextAreaElement>(null)
+  const noteFileInput = useRef<HTMLInputElement>(null)
+  const questionImageInput = useRef<HTMLInputElement>(null)
+  const mainContent = useRef<HTMLElement>(null)
+  const noteToReplace = useRef<Note | undefined>(undefined)
+  const searchRequestId = useRef(0)
+  const searchStartedAt = useRef(0)
+  const scopedNotes =
+    scopeKey === 'custom'
+      ? notes.filter((note) => customNoteIds.includes(note.id))
+      : scopeKey
+        ? notes.filter((note) => searchScopes.get(scopeKey)?.ids.includes(note.id))
+        : notes
+  const managedNote = notes.find((note) => note.id === managedNoteId)
+  const readerNote = documents.find(
+    (note) => note.id === readerTarget?.id && note.hash === readerTarget.hash,
+  )
+  const { panel, sheet, menuButton, closeButton, expanded, flipped, toggleMenu, closeMenu } =
+    useWorkspaceLayout(!!readerNote)
+  const selectedBlock = hits[selectedHitIndex]?.block,
+    sourceNote = notes.find(
+      (note) => note.id === selectedBlock?.documentId && note.hash === selectedBlock.versionHash,
+    )
+  const regionNote = documents.find((note) => note.id === regionEditor?.scan.documentId)
+  const scopeLabel =
+    scopeKey === 'custom'
+      ? scopedNotes.length + ' belge'
+      : (searchScopes.get(scopeKey)?.name ?? 'Tüm kütüphane')
+  const isLibraryEmpty = libraryRecords && notes.length === 0
+  const isIndexing = scopedNotes.some((note) => !note.total || note.ready < note.total)
+  const viewTitle = viewTitles[view]
+  const isSaved =
+    !!selectedBlock &&
+    savedStudies.some(
+      (record) => record.source === selectedBlock.evidenceId && record.query === query.trim(),
+    )
+  useEffect(() => {
+    if (!indexingResumed) {
+      indexingResumed = true
+      void resume()
+    }
+    const syncConnectionStatus = () => {
+      setIsOnline(navigator.onLine)
+      if (navigator.onLine)
+        void db.outbox
+          .count()
+          .then(async (count) => {
+            if (count) {
+              await flush()
+              window.dispatchEvent(new Event('medfoy:sent'))
+            }
+          })
+          .catch(() => setNotice('Sınıf gönderimi kuyrukta. Bağlantını kontrol et.'))
+    }
+    syncConnectionStatus()
+    window.addEventListener('online', syncConnectionStatus)
+    window.addEventListener('offline', syncConnectionStatus)
+    navigator.storage
+      ?.persisted?.()
+      .then(setHasPersistentStorage)
+      .catch(() => {})
+    db.prefs.get('scope').then(async (pref) => {
+      if (pref && scopes(await db.notes.toArray()).has(pref.value)) setScopeKey(pref.value)
+    })
+    if (process.env.NODE_ENV === 'production' && 'serviceWorker' in navigator)
+      navigator.serviceWorker
+        .register('/sw.js')
+        .catch(() => setNotice('Çevrimdışı bileşenler yüklenemedi.'))
+    return () => {
+      window.removeEventListener('online', syncConnectionStatus)
+      window.removeEventListener('offline', syncConnectionStatus)
+    }
+  }, [])
+  useEffect(() => {
+    if (!notice) return
+    const dismissTimer = setTimeout(() => setNotice(''), 6500)
+    return () => clearTimeout(dismissTimer)
+  }, [notice])
+  function resetSearch({ keepEvidence = false } = {}) {
+    setSourceRevealed(false)
+    searchRequestId.current++
+    setIsSearching(false)
+    setHits([])
+    setHasSearched(false)
+    setSelectedHitIndex(0)
+    setReaderTarget(undefined)
+    if (!keepEvidence) setPriorEvidenceIds([])
+    setReviewItem(undefined)
+  }
+  const [toolStack, setToolStack] = useState<
+    { screen: Screen; offset: number; reader?: ReaderTarget }[]
+  >([])
+  const activeTool = toolStack.at(-1)?.screen
+  useEffect(() => {
+    const stationId = sessionStorage.getItem('medfoy-round')
+    if (stationId)
+      void db.stations.get(stationId).then((station) => {
+        if (station && !station.done)
+          setToolStack([{ screen: { name: 'practice', id: stationId }, offset: 0 }])
+        else sessionStorage.removeItem('medfoy-round')
+      })
+  }, [])
+  function openTool(screen: Screen) {
+    const offset = mainContent.current?.scrollTop ?? 0
+    const previousReader =
+      readerTarget && screen.source?.doc === readerTarget.id
+        ? {
+            ...readerTarget,
+            page: screen.source.page,
+            block: readerTarget.page === screen.source.page ? readerTarget.block : undefined,
+          }
+        : readerTarget
+    setToolStack((prev) => [...prev, { screen, offset, reader: previousReader }])
+    setReaderTarget(undefined)
+    closeMenu()
+    requestAnimationFrame(() => mainContent.current?.scrollTo(0, 0))
+  }
+  function closeTool() {
+    const previousTool = toolStack.at(-1)
+    setReaderTarget(previousTool?.reader)
+    setToolStack((list) => list.slice(0, -1))
+    requestAnimationFrame(() => mainContent.current?.scrollTo(0, previousTool?.offset ?? 0))
+  }
+  function navigateTo(destination: View) {
+    setToolStack([])
+    setView(destination)
+    closeMenu()
+    mainContent.current?.scrollTo(0, 0)
+    if (destination !== 'work') setReaderTarget(undefined)
+    else requestAnimationFrame(() => searchInput.current?.focus({ preventScroll: true }))
+  }
+  function selectScope(nextScope: string) {
+    setScopeKey(nextScope)
+    setDialog(null)
+    resetSearch()
+    navigateTo('work')
+    void db.prefs.put({ key: 'scope', value: nextScope === 'custom' ? '' : nextScope })
+  }
+  function pickNotes() {
+    noteToReplace.current = undefined
+    noteFileInput.current?.click()
+  }
+  function openQuestionImage(file: File) {
+    if (!['image/png', 'image/jpeg'].includes(file.type)) {
+      setNotice('Soru için PNG veya JPEG seç.')
+      return
+    }
+    setQuestionImage(file)
+    setActiveTab(searchTabs[0])
+    navigateTo('work')
+  }
+  const pasteQuestionImage = useEffectEvent((file: File) => openQuestionImage(file))
+  const focusWorkspace = useEffectEvent(() => {
+    if (window.innerWidth <= 760) setReaderTarget(undefined)
+    navigateTo('work')
+  })
+  const dismissOverlays = useEffectEvent(() => {
+    if (!panel) setReaderTarget(undefined)
+    closeMenu()
+    setIsDraggingFiles(false)
+  })
+  useEffect(() => {
+    const handlePaste = (e: ClipboardEvent) => {
+      const file = e.clipboardData?.files[0]
+      if (file && !document.querySelector('dialog[open]')) {
+        e.preventDefault()
+        pasteQuestionImage(file)
+      }
+    }
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (document.querySelector('dialog[open]')) return
+      if (e.key === 'Escape') dismissOverlays()
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault()
+        focusWorkspace()
+      }
+    }
+    document.addEventListener('paste', handlePaste)
+    window.addEventListener('keydown', handleKeyDown)
+    return () => {
+      document.removeEventListener('paste', handlePaste)
+      window.removeEventListener('keydown', handleKeyDown)
+    }
+  }, [])
+  async function importFiles(files: File[], isSampleLibrary = false) {
+    if (!files.length) return
+    const previousVersion = noteToReplace.current
+    noteToReplace.current = undefined
+    if (previousVersion && files.length > 1) {
+      setNotice('Sürüm için tek dosya seç.')
+      return
+    }
+    const errors: string[] = []
+    const scopeNote = scopedNotes[0]
+    let place: Place = blank
+    if (scopeNote && scopeKey && scopeKey !== 'custom') {
+      const path = searchScopes.get(scopeKey)?.name.split(' / ') ?? []
+      place = {
+        term: path.includes(scopeNote.term) ? scopeNote.term : '',
+        board: path.includes(scopeNote.board) ? scopeNote.board : '',
+        course: path.includes(scopeNote.course) ? scopeNote.course : '',
+      }
+    }
+    if (previousVersion)
+      place = {
+        term: previousVersion.term,
+        board: previousVersion.board,
+        course: previousVersion.course,
+      }
+    if (isSampleLibrary) place = { term: 'Örnek kütüphane', board: 'Sentetik notlar', course: '' }
+    setManagedNoteId('')
+    closeMenu()
+    try {
+      if (navigator.storage?.persist)
+        try {
+          setHasPersistentStorage(await navigator.storage.persist())
+        } catch {}
+      for (const file of files) {
+        setImportingFileName(file.name)
+        try {
+          const addedNote = await addNote(file, place, previousVersion)
+          if (scopeKey === 'custom') setCustomNoteIds((old) => [...old, addedNote.id])
+        } catch (e) {
+          errors.push(file.name + ' · ' + errorText(e))
+        }
+      }
+      if (isSampleLibrary) {
+        selectScope('')
+        setQuery('Merkez halka petrol yeşilidir')
+        setQuestionStem('Atlas kesiti için hangisi doğrudur?')
+        setShowQuestionStem(true)
+      }
+      if (view !== 'work') navigateTo('notes')
+      if (errors.length) setNotice(errors.join(' / '))
+    } finally {
+      setImportingFileName('')
+    }
+  }
+  async function loadSampleLibrary() {
+    try {
+      setImportingFileName('Örnek notlar')
+      const sampleFiles = await Promise.all(
+        ['Atlas', 'Atolye'].map(async (sampleName) => {
+          const response = await fetch('/runtime/' + sampleName + '.data')
+          if (!response.ok || response.status === 204) throw Error('Örnekler açılamadı.')
+          return new File([await response.blob()], sampleName + '.pdf', { type: 'application/pdf' })
+        }),
+      )
+      await importFiles(sampleFiles, true)
+    } catch (e) {
+      setImportingFileName('')
+      setNotice(errorText(e))
+    }
+  }
+  async function openRegionEditor(note: Note, pageNumber: number, initial?: string) {
+    const scan = await db.pages.get(pageKey(note.id, pageNumber))
+    if (!scan) {
+      setNotice('Bu sayfa henüz işlenmedi.')
+      return
+    }
+    setRegionEditor({ scan, initial })
+  }
+  function openNote(note: Note) {
+    if (note.store === 'missing' || !note.total) {
+      setManagedNoteId(note.id)
+      return
+    }
+    closeMenu()
+    setManagedNoteId('')
+    setReaderTarget({ id: note.id, hash: note.hash, page: 1 })
+  }
+  function createStudyRecord(block?: Block, created = new Date().getTime()): Study {
+    return {
+      id: crypto.randomUUID(),
+      query: query.trim(),
+      stem: searchMode === 'option' ? questionStem : '',
+      mode: activeTab.storedId,
+      created,
+      scope: scopeKey,
+      source: block?.evidenceId,
+      version: block?.versionHash,
+      page: block?.pageNumber,
+      documentId: block?.documentId,
+    }
+  }
+  async function runSearch() {
+    if (!query.trim()) {
+      searchInput.current?.focus()
+      return
+    }
+    if (!hasSearchTerms(query)) {
+      setNotice('Ayırt edici bir terim veya sayı ekle.')
+      return
+    }
+    if (!scopedNotes.length) {
+      setNotice(
+        notes.length
+          ? 'Önce bir kapsam seç.'
+          : 'Arama için ders notu ekle veya örnek kütüphaneyi dene.',
+      )
+      return
+    }
+    setSourceRevealed(false)
+    performance.clearMarks('medfoy:cut')
+    performance.clearMarks('medfoy:search')
+    searchStartedAt.current = performance.mark('medfoy:search').startTime
+    const requestId = ++searchRequestId.current
+    setHits([])
+    setReaderTarget(undefined)
+    setSelectedHitIndex(0)
+    setIsSearching(true)
+    setHasSearched(false)
+    try {
+      const searchOptions = {
+        notes: scopedNotes,
+        query,
+        stem: searchMode === 'option' ? questionStem : '',
+        prior: searchMode === 'ask' ? priorEvidenceIds : [],
+      }
+      const semantic = boosts(scopedNotes, query).catch(() => {
+        setNotice('Yerel model açılamadı. Arama kelimelerle devam ediyor.')
+        return {}
+      })
+      const results = await search(searchOptions)
+      if (searchRequestId.current !== requestId) return
+      setHits([...results])
+      setHasSearched(!!results.length)
+      const scores = await semantic
+      if (searchRequestId.current !== requestId) return
+      if (Object.keys(scores).length) {
+        const ranked = await search({ ...searchOptions, boosts: scores })
+        if (searchRequestId.current !== requestId) return
+        if (!results.length) results.push(...ranked)
+        else
+          results.push(
+            ...ranked.filter(
+              (candidate) =>
+                !results.some(
+                  (existing) =>
+                    existing.block.documentId === candidate.block.documentId &&
+                    existing.block.pageNumber === candidate.block.pageNumber,
+                ),
+            ),
+          )
+        setHits([...results])
+      }
+      setHasSearched(true)
+      await db.history.put(createStudyRecord(results[0]?.block))
+    } catch (e) {
+      setNotice(errorText(e))
+    } finally {
+      if (searchRequestId.current === requestId) setIsSearching(false)
+    }
+  }
+  const recordFirstPaint = useCallback(() => {
+    if (searchStartedAt.current) {
+      performance.mark('medfoy:cut')
+      searchStartedAt.current = 0
+    }
+  }, [])
+  async function restoreStudy(record: Study, isReview = false) {
+    const note = notes.find((n) => n.id === record.documentId && n.hash === record.version)
+    if (!isReview) {
+      resetSearch()
+      setQuery(record.query)
+      setActiveTab(savedTab(record.mode))
+      setQuestionStem(record.stem)
+      setShowQuestionStem(!!record.stem)
+      setScopeKey(searchScopes.has(record.scope) ? record.scope : '')
+      navigateTo('work')
+    }
+    if (!note || !record.page || !record.source) {
+      if (record.source) setNotice('Bu kaynağın özgün sürümü kütüphanede yok.')
+      return
+    }
+    const savedBlock = (await db.pages.get(pageKey(note.id, record.page)))?.blocks.find(
+      (block) => block.evidenceId === record.source && block.versionHash === record.version,
+    )
+    if (!savedBlock) {
+      setNotice('Kaydedilen kaynak bulunamadı.')
+      return
+    }
+    if (isReview) {
+      await db.saved.update(record.id, { answer: reviewAnswer })
+      setReviewItem(undefined)
+      navigateTo('work')
+      setQuery(record.query)
+      setQuestionStem(record.stem)
+      setActiveTab(savedTab(record.mode))
+      setShowQuestionStem(!!record.stem)
+      setScopeKey(searchScopes.has(record.scope) ? record.scope : '')
+      setPriorEvidenceIds([])
+    }
+    setHits([{ block: savedBlock, score: 0, candidate: false }])
+    setSelectedHitIndex(0)
+    setHasSearched(true)
+  }
+  const hideSource = hintOnly && searchMode === 'option' && !sourceRevealed
+  const navigation = {
+    current: activeTool?.name === 'class' ? ('class' as const) : view,
+    visit: (destination: View | 'class') => {
+      if (destination !== 'class') navigateTo(destination)
+      else if (activeTool?.name === 'class') closeMenu()
+      else openTool({ name: 'class' })
+    },
+    notes: notes.length,
+    saved: savedStudies.length,
+  }
+  const compactLayout = hasSearched || !!readerNote
+  const studyTools = (
+    <section className="toolSection">
+      <h2>Çalışma araçları</h2>
+      <Shortcuts view="work" />
+    </section>
+  )
+  const librarySetup = (
+    <StartLibrary
+      attach={pickNotes}
+      demo={loadSampleLibrary}
+      busy={!!importingFileName}
+      settings={() => setDialog('settings')}
+    />
+  )
+  return (
+    <Desk.Provider
+      value={{
+        documents,
+        notes,
+        scope: scopedNotes,
+        openReader: setReaderTarget,
+        openTool,
+        closeTool,
+        notify: setNotice,
+        isOnline,
+      }}
+    >
+      <div
+        className={'shell' + (flipped ? ' flip' : '') + (readerNote ? ' reading' : '')}
+        onDragOver={(e) => {
+          if (e.dataTransfer.types.includes('Files')) {
+            e.preventDefault()
+            setIsDraggingFiles(true)
+          }
+        }}
+        onDragLeave={(e) => {
+          if (!e.relatedTarget) setIsDraggingFiles(false)
+        }}
+        onDrop={(e) => {
+          e.preventDefault()
+          setIsDraggingFiles(false)
+          noteToReplace.current = undefined
+          void importFiles(Array.from(e.dataTransfer.files))
+        }}
+      >
+        <input
+          id="files"
+          hidden
+          type="file"
+          multiple
+          accept=".pdf,.png,.jpg,.jpeg"
+          ref={noteFileInput}
+          onChange={(e) => {
+            void importFiles(Array.from(e.target.files ?? []))
+            e.target.value = ''
+          }}
+        />
+        <input
+          hidden
+          aria-label="Soru fotoğrafı"
+          type="file"
+          accept="image/png,image/jpeg"
+          ref={questionImageInput}
+          onChange={(e) => {
+            if (e.target.files?.[0]) openQuestionImage(e.target.files[0])
+            e.target.value = ''
+          }}
+        />
+        {panel && (
+          <button className="scrim" aria-label="Kütüphaneyi kapat" onClick={() => closeMenu()} />
+        )}
+        <aside className="sidebar" id="library-panel" aria-label="Kütüphane ve gezinme">
+          <div className="brandline">
+            <Logo />
+            <button
+              ref={closeButton}
+              className="icon mobile"
+              aria-label="Menüyü kapat"
+              onClick={() => closeMenu()}
+            >
+              <X />
+            </button>
+          </div>
+          <div className="sideContent">
+            <button className="primary add" disabled={!!importingFileName} onClick={pickNotes}>
+              <Plus />
+              Ders notu ekle
+            </button>
+            <Navigation {...navigation} />
+            <div className="row between sideTitle">
+              Notlarım
+              <button className="icon" aria-label="Kütüphaneye ekle" onClick={pickNotes}>
+                <Plus />
+              </button>
+            </div>
+            {isLibraryEmpty ? (
+              <div className="emptyTree">
+                <FolderOpen />
+                Henüz belge yok
+              </div>
+            ) : (
+              <Tree
+                notes={notes}
+                choose={selectScope}
+                scope={scopeKey}
+                manage={(note) => setManagedNoteId(note.id)}
+                open={openNote}
+              />
+            )}
+            <div className="pulse" aria-hidden="true">
+              <svg viewBox="0 0 280 74" fill="none" preserveAspectRatio="none">
+                <path d="M0 45H49c7 0 8-9 15-9s7 9 14 9h17l5 8 7-15 7 7 12-39 10 60 11-36 7 15h13q4 0 10-8t12 0q5 8 12 8h79" />
+                <circle cx="213" cy="45" r="3" />
+              </svg>
+            </div>
+          </div>
+          <div className="sideFoot">
+            <div className="row storage">
+              <HardDrive />
+              <div>
+                <strong>Bu cihazda</strong>
+                <small>
+                  {size(
+                    audioBytes +
+                      documents.reduce(
+                        (total, note) => total + (note.store === 'missing' ? 0 : note.size),
+                        0,
+                      ),
+                  )}{' '}
+                  ·{' '}
+                  {hasPersistentStorage
+                    ? 'Kalıcı izin verildi'
+                    : hasPersistentStorage === false
+                      ? 'Standart depolama'
+                      : 'Yerel depolama'}
+                </small>
+              </div>
+            </div>
+            <button onClick={() => setDialog('settings')}>
+              <Settings2 />
+              Ayarlar ve yedekleme
+            </button>
+          </div>
+        </aside>
+        <div className="body" inert={panel || sheet}>
+          <header className="row">
+            <button
+              className="icon"
+              aria-label="Kütüphane menüsü"
+              title={expanded ? 'Kütüphaneyi gizle' : 'Kütüphaneyi göster'}
+              aria-expanded={expanded}
+              aria-controls="library-panel"
+              ref={menuButton}
+              onClick={toggleMenu}
+            >
+              {expanded ? <PanelLeftClose /> : <PanelLeftOpen />}
+            </button>
+            <span className="divider" />
+            {view === 'work' && !activeTool && <Logo />}
+            <strong className="crumb">{activeTool ? tools[activeTool.name] : viewTitle}</strong>
+            <div className="grow" />
+            <span className="device" title={isOnline ? 'Arama bu cihazda yapılır' : 'Çevrimdışı'}>
+              {isOnline ? <i /> : <CloudOff />}
+              {isOnline ? 'Cihazda arama' : 'Çevrimdışı'}
+            </span>
+            <span className="divider utilities" />
+            <button
+              className="icon"
+              title="Geçmiş"
+              aria-label="Geçmiş"
+              onClick={() => navigateTo('history')}
+            >
+              <History />
+            </button>
+            <ThemeSwitch />
+            <button
+              className="icon"
+              title="Yardım"
+              aria-label="Yardım"
+              onClick={() => setDialog('help')}
+            >
+              <CircleHelp />
+            </button>
+          </header>
+          <main ref={mainContent}>
+            {toolStack.map(({ screen }, i) => (
+              <div key={i} hidden={i !== toolStack.length - 1} className="content v2">
+                <Studio screen={screen} />
+              </div>
+            ))}
+            <div
+              hidden={!!activeTool}
+              className={
+                'content' +
+                (view === 'work'
+                  ? compactLayout
+                    ? ' workspace compact'
+                    : ' workspace'
+                  : ' collection')
+              }
+            >
+              {view === 'work' ? (
+                <>
+                  <div className="workTitle">
+                    <div>
+                      <h1>
+                        Ders notlarında <span>ara</span>
+                      </h1>
+                      <p>{activeTab.description}</p>
+                    </div>
+                    <div className="deskArt" aria-hidden="true" />
+                  </div>
+                  <section className="composer" aria-label="Kaynak arama">
+                    <div className="composerHead">
+                      <div className="tabs" role="group" aria-label="Arama türü">
+                        {searchTabs.map((tab) => (
+                          <button
+                            key={tab.mode}
+                            aria-pressed={searchMode === tab.mode}
+                            onClick={() => {
+                              if (searchMode === tab.mode) return
+                              resetSearch()
+                              setActiveTab(tab)
+                              setQuery('')
+                              setQuestionStem('')
+                              setShowQuestionStem(false)
+                              searchInput.current?.focus()
+                            }}
+                          >
+                            <tab.Icon />
+                            {tab.label}
+                          </button>
+                        ))}
+                      </div>
+                      <button
+                        className="scope"
+                        onClick={() => setDialog('scope')}
+                        title={scopeLabel}
+                        aria-haspopup="dialog"
+                      >
+                        <Layers />
+                        <span className="ellipsis">{scopeLabel}</span>
+                        <ChevronDown />
+                      </button>
+                    </div>
+                    <div className="writeArea">
+                      {searchMode === 'option' && showQuestionStem && (
+                        <div className="row stem">
+                          <textarea
+                            rows={1}
+                            aria-label="Soru kökü"
+                            value={questionStem}
+                            placeholder="Soru kökü (isteğe bağlı)"
+                            onChange={(e) => {
+                              setQuestionStem(e.target.value)
+                              resetSearch()
+                            }}
+                            maxLength={1200}
+                          />
+                          <button
+                            className="icon"
+                            aria-label="Kökü kaldır"
+                            onClick={() => {
+                              setShowQuestionStem(false)
+                              setQuestionStem('')
+                              resetSearch()
+                            }}
+                          >
+                            <X />
+                          </button>
+                        </div>
+                      )}
+                      {searchMode === 'ask' && priorEvidenceIds.length > 0 && (
+                        <button
+                          className="chip"
+                          onClick={() => {
+                            setPriorEvidenceIds([])
+                            setHits([])
+                            setHasSearched(false)
+                          }}
+                        >
+                          Önceki kanıtı kullan <X />
+                        </button>
+                      )}
+                      <textarea
+                        ref={searchInput}
+                        aria-label="Arama"
+                        rows={2}
+                        className="question"
+                        autoFocus
+                        aria-keyshortcuts="Control+k Meta+k"
+                        maxLength={1800}
+                        value={query}
+                        placeholder={activeTab.placeholder}
+                        onChange={(e) => {
+                          setQuery(e.target.value)
+                          if (hasSearched || isSearching) {
+                            resetSearch({ keepEvidence: true })
+                          }
+                        }}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
+                            e.preventDefault()
+                            void runSearch()
+                          }
+                        }}
+                      />
+                      <div className="row composeFoot">
+                        {searchMode === 'option' ? (
+                          <>
+                            <button
+                              aria-label="Görsel ekle"
+                              title="Soru görseli ekle veya Ctrl + V ile yapıştır"
+                              onClick={() => questionImageInput.current?.click()}
+                            >
+                              <ImagePlus />
+                              <span>Görsel ekle</span>
+                            </button>
+                            {!showQuestionStem && (
+                              <button onClick={() => setShowQuestionStem(true)}>
+                                <Plus />
+                                Soru kökü
+                              </button>
+                            )}
+                            <label className="hint">
+                              <input
+                                type="checkbox"
+                                checked={hintOnly}
+                                onChange={(e) => {
+                                  setHintOnly(e.target.checked)
+                                  setSourceRevealed(false)
+                                  setReaderTarget(undefined)
+                                }}
+                              />
+                              <span className="lever" aria-hidden="true" />
+                              Yalnız ipucu
+                            </label>
+                          </>
+                        ) : (
+                          <small>
+                            {searchMode === 'find'
+                              ? 'Kelime, görsel veya sayfa düzeniyle ara.'
+                              : "Önce kaynakları bul, ardından Claude'a sor."}
+                          </small>
+                        )}
+                        <div className="grow" />
+                        <button
+                          className="primary search"
+                          onClick={runSearch}
+                          disabled={isSearching || !query.trim()}
+                        >
+                          {isSearching ? <LoaderCircle className="spin" /> : <Search />}Kaynağı bul
+                        </button>
+                      </div>
+                    </div>
+                  </section>
+                  <div className="row composeHelp">
+                    <LockKeyhole />
+                    Arama bu cihazda yapılır.
+                    <div className="grow" />
+                    <span className="shortcut">
+                      <kbd>Ctrl</kbd>
+                      <kbd>K</kbd> Odaklan
+                    </span>
+                    <span className="shortcut">
+                      <kbd>
+                        <CornerDownLeft />
+                      </kbd>{' '}
+                      Ara
+                    </span>
+                  </div>
+                  {!hasSearched && studyTools}
+                  {importingFileName && (
+                    <div className="row status">
+                      <LoaderCircle className="spin" />
+                      {importingFileName} ekleniyor…
+                    </div>
+                  )}
+                  {isLibraryEmpty && !importingFileName && librarySetup}
+                  {isIndexing && hasSearched && (
+                    <p className="status">
+                      Bazı sayfalar hâlâ işleniyor. Hazır olduklarında tekrar ara.
+                    </p>
+                  )}
+                  {hasSearched && !selectedBlock && (
+                    <div className="message">
+                      <FileSearch />
+                      <h2>Eşleşme bulunamadı</h2>
+                      <p>Daha kısa bir ifade yaz veya aramaya başka notlar ekle.</p>
+                    </div>
+                  )}
+                  {!hasSearched && !isLibraryEmpty && !isSearching && notes.length > 0 && (
+                    <>
+                      <div className="row between listTitle">
+                        <h2>{scopeKey ? 'Seçili belgeler' : 'Son eklenenler'}</h2>
+                        <button onClick={() => navigateTo('notes')}>
+                          Tümünü gör
+                          <ChevronRight />
+                        </button>
+                      </div>
+                      <NoteList
+                        notes={scopedNotes.slice(0, 6)}
+                        open={openNote}
+                        manage={(note) => setManagedNoteId(note.id)}
+                      />
+                    </>
+                  )}
+                  {selectedBlock && sourceNote && (
+                    <section className="results">
+                      <div className="row between listTitle">
+                        <h2>
+                          {hits[selectedHitIndex].candidate ? 'Aday kaynak' : 'Kaynak kesiti'}
+                        </h2>
+                        <button
+                          onClick={async () => {
+                            await db.saved.add(createStudyRecord(selectedBlock))
+                            setNotice('Yanlışlarım listesine eklendi.')
+                          }}
+                          disabled={isSaved}
+                        >
+                          <Bookmark />
+                          {isSaved ? 'Kaydedildi' : 'Yanlışlarıma ekle'}
+                        </button>
+                      </div>
+                      <article className="result">
+                        <div className="row evidence">
+                          <FileText />
+                          <div className="grow">
+                            <strong className="ellipsis">{sourceNote.name}</strong>
+                            <small>
+                              {sourceNote.kind === 'pdf'
+                                ? 'PDF s. ' + selectedBlock.pageNumber + '/' + sourceNote.total
+                                : 'Görsel'}{' '}
+                              · {locationOf(selectedBlock.rects)} ·{' '}
+                              {regionNames[selectedBlock.regionType]}
+                            </small>
+                          </div>
+                          <button
+                            className="icon"
+                            title="Etiketle veya OCR metnini düzelt"
+                            onClick={() =>
+                              openRegionEditor(
+                                sourceNote,
+                                selectedBlock.pageNumber,
+                                selectedBlock.evidenceId,
+                              )
+                            }
+                          >
+                            <Tag />
+                          </button>
+                        </div>
+                        {hideSource ? (
+                          <div className="message">
+                            <p>
+                              Yanıtı görmeden önce bu sayfadaki işaretli bölgeyi hatırlamayı dene.
+                            </p>
+                            <button className="outline" onClick={() => setSourceRevealed(true)}>
+                              Kaynak kesitini göster
+                            </button>
+                          </div>
+                        ) : (
+                          <>
+                            {selectedBlock.context && (
+                              <p className="context">{selectedBlock.context}</p>
+                            )}
+                            {sourceNote.store === 'missing' ? (
+                              <button
+                                className="outline"
+                                onClick={() => setManagedNoteId(sourceNote.id)}
+                              >
+                                Orijinali yeniden seç
+                              </button>
+                            ) : (
+                              <button
+                                aria-label="Kesiti aç"
+                                className="cutButton"
+                                onClick={() => setReaderTarget(readerTargetFor(selectedBlock))}
+                              >
+                                <Paper
+                                  key={selectedBlock.evidenceId}
+                                  pageNumber={selectedBlock.pageNumber}
+                                  block={selectedBlock}
+                                  note={sourceNote}
+                                  cropToBlock
+                                  onPaint={recordFirstPaint}
+                                />
+                              </button>
+                            )}
+                            {selectedBlock.confidence !== null && (
+                              <button
+                                onClick={() =>
+                                  openRegionEditor(
+                                    sourceNote,
+                                    selectedBlock.pageNumber,
+                                    selectedBlock.evidenceId,
+                                  )
+                                }
+                              >
+                                {selectedBlock.corrected
+                                  ? 'OCR düzeltildi'
+                                  : selectedBlock.confidence < 70
+                                    ? 'Düşük OCR güveni · Kontrol et'
+                                    : 'OCR metnini incele'}
+                              </button>
+                            )}
+                            {selectedBlock.corrected && <p>{selectedBlock.text}</p>}
+                          </>
+                        )}
+                        <div className="row between resultFoot">
+                          <button
+                            onClick={() => {
+                              const rest = hits.filter((_, i) => i !== selectedHitIndex)
+                              setHits(rest)
+                              setSelectedHitIndex(0)
+                              setReaderTarget(undefined)
+                              setPriorEvidenceIds([])
+                            }}
+                          >
+                            <X />
+                            Bu kaynak değil
+                          </button>
+                          {!hideSource && (
+                            <button
+                              className="outline"
+                              disabled={sourceNote.store === 'missing'}
+                              onClick={() => setReaderTarget(readerTargetFor(selectedBlock))}
+                            >
+                              Sayfada göster
+                              <ArrowRight />
+                            </button>
+                          )}
+                        </div>
+                      </article>
+                      {searchMode !== 'find' && (
+                        <Explain
+                          key={selectedBlock.evidenceId + ':' + hintOnly + ':' + selectedBlock.text}
+                          hits={hits}
+                          index={selectedHitIndex}
+                          notes={scopedNotes}
+                          mode={searchMode}
+                          question={query}
+                          stem={searchMode === 'option' ? questionStem : ''}
+                          hint={searchMode === 'option' && hintOnly}
+                          select={(i) => {
+                            setSelectedHitIndex(i)
+                            setReaderTarget(readerTargetFor(hits[i].block))
+                          }}
+                        />
+                      )}
+                      {searchMode === 'ask' && (
+                        <button
+                          className="outline follow"
+                          onClick={() => {
+                            setPriorEvidenceIds([selectedBlock.evidenceId])
+                            setQuery('')
+                            setHasSearched(false)
+                            setHits([])
+                            setSelectedHitIndex(0)
+                            searchInput.current?.focus()
+                          }}
+                        >
+                          Takip sorusu sor
+                          <ArrowRight />
+                        </button>
+                      )}
+                      {!hideSource && hits.length > 1 && (
+                        <>
+                          <h3 className="listTitle">Diğer adaylar</h3>
+                          {hits.map(
+                            ({ block: alternative }, i) =>
+                              i !== selectedHitIndex && (
+                                <button
+                                  key={alternative.evidenceId}
+                                  className="alternative"
+                                  onClick={() => {
+                                    setSelectedHitIndex(i)
+                                    if (readerNote) setReaderTarget(readerTargetFor(alternative))
+                                    mainContent.current?.scrollTo(0, 0)
+                                  }}
+                                >
+                                  <FileText />
+                                  <span className="grow">
+                                    <strong className="ellipsis">
+                                      {alternative.text || alternative.context || 'Görsel'}
+                                    </strong>
+                                    <small>
+                                      {
+                                        notes.find((note) => note.id === alternative.documentId)
+                                          ?.name
+                                      }{' '}
+                                      · s. {alternative.pageNumber} ·{' '}
+                                      {locationOf(alternative.rects)}
+                                    </small>
+                                  </span>
+                                  <ChevronRight />
+                                </button>
+                              ),
+                          )}
+                        </>
+                      )}
+                    </section>
+                  )}
+                  {hasSearched && studyTools}
+                </>
+              ) : (
+                <>
+                  <div className="row heading between">
+                    <h1>{viewTitle}</h1>
+                    {view === 'notes' && (
+                      <button className="primary" onClick={pickNotes}>
+                        <Plus />
+                        Ekle
+                      </button>
+                    )}
+                  </div>
+                  <Shortcuts view={view} />
+                  {view === 'notes' ? (
+                    <>
+                      {isLibraryEmpty ? (
+                        librarySetup
+                      ) : (
+                        <>
+                          <div className="row between listTitle">
+                            <h2>Belgeler</h2>
+                            <small>{notes.length} belge</small>
+                          </div>
+                          <NoteList
+                            notes={notes}
+                            open={openNote}
+                            manage={(note) => setManagedNoteId(note.id)}
+                          />
+                        </>
+                      )}
+                    </>
+                  ) : (
+                    <>
+                      {view === 'saved' && <h2 className="listTitle">Yanlışlarım</h2>}
+                      {!(view === 'saved' ? savedStudies : searchHistory).length && (
+                        <NoRecords saved={view === 'saved'} start={() => navigateTo('work')} />
+                      )}
+                      {(view === 'saved' ? savedStudies : searchHistory).map((record) => (
+                        <div className="row file record" key={record.id}>
+                          <button
+                            className="grow left"
+                            onClick={() => {
+                              if (view === 'saved') {
+                                setReviewItem(record)
+                                setReviewAnswer('')
+                              } else void restoreStudy(record)
+                            }}
+                          >
+                            <span className="fileIcon">
+                              {view === 'history' ? <History /> : <Bookmark />}
+                            </span>
+                            <span className="grow">
+                              <strong className="ellipsis">{record.query}</strong>
+                              <small>
+                                {savedTab(record.mode).label} ·{' '}
+                                {new Date(record.created).toLocaleString('tr')}
+                              </small>
+                            </span>
+                          </button>
+                          <button
+                            className="icon"
+                            aria-label="Kaydı sil"
+                            onClick={() =>
+                              (view === 'saved' ? db.saved : db.history).delete(record.id)
+                            }
+                          >
+                            <Trash2 />
+                          </button>
+                        </div>
+                      ))}
+                    </>
+                  )}
+                </>
+              )}
+            </div>
+          </main>
+          {!readerNote && !panel && <Navigation mobile {...navigation} />}
+        </div>
+        {readerTarget && readerNote && (
+          <Reader
+            key={readerTarget.id + readerTarget.page + readerTarget.block?.evidenceId}
+            target={readerTarget}
+            sheet={sheet}
+            covered={panel}
+            note={readerNote}
+            close={() => setReaderTarget(undefined)}
+            edit={(note, pageNumber) => openRegionEditor(note, pageNumber)}
+          />
+        )}
+        {isDraggingFiles && (
+          <div className="drop">
+            <FolderOpen />
+            Kütüphaneye eklemek için bırak
+          </div>
+        )}
+        {notice && (
+          <div role="status" className="toast">
+            {notice}
+            <button aria-label="Bildirimi kapat" onClick={() => setNotice('')}>
+              <X />
+            </button>
+          </div>
+        )}
+        {questionImage && (
+          <Crop
+            file={questionImage}
+            whole={(raw, weak, capture) => {
+              setQuestionImage(undefined)
+              openTool({ name: 'question', capture, raw, draft: weak ? 'weak' : 'scan' })
+            }}
+            close={() => setQuestionImage(undefined)}
+            accept={(text, stem) => {
+              resetSearch()
+              setQuery(text)
+              if (stem) {
+                setQuestionStem(stem)
+                setShowQuestionStem(true)
+              }
+              setQuestionImage(undefined)
+              searchInput.current?.focus()
+            }}
+          />
+        )}
+        {managedNote && (
+          <Manage
+            note={managedNote}
+            notes={notes}
+            close={() => setManagedNoteId('')}
+            open={() => openNote(managedNote)}
+            moved={() => selectScope('')}
+            replace={() => {
+              noteToReplace.current = managedNote
+              noteFileInput.current?.click()
+            }}
+            removed={() => {
+              setManagedNoteId('')
+              selectScope('')
+            }}
+          />
+        )}
+        {regionEditor && regionNote && (
+          <Regions
+            note={regionNote}
+            {...regionEditor}
+            close={() => setRegionEditor(undefined)}
+            changed={(updatedBlock) => {
+              setRegionEditor(undefined)
+              setHits((old) =>
+                old.map((hit) =>
+                  hit.block.evidenceId === updatedBlock.evidenceId
+                    ? { ...hit, block: updatedBlock }
+                    : hit,
+                ),
+              )
+              setNotice('Dizin güncellendi.')
+            }}
+          />
+        )}
+        {reviewItem && (
+          <Modal title="Önce sen yanıtla" close={() => setReviewItem(undefined)}>
+            <p>{reviewItem.stem}</p>
+            <h3>{reviewItem.query}</h3>
+            <textarea
+              aria-label="Yanıtım"
+              value={reviewAnswer}
+              onChange={(e) => setReviewAnswer(e.target.value)}
+              placeholder="Hatırladıklarını yaz…"
+            />
+            <div className="actions">
+              <button
+                className="primary"
+                disabled={!reviewAnswer.trim()}
+                onClick={() => restoreStudy(reviewItem, true)}
+              >
+                Kaynağı aç
+              </button>
+            </div>
+          </Modal>
+        )}
+        {dialog === 'scope' && (
+          <Modal title="Arama kapsamı" close={() => setDialog(null)}>
+            <div className="choices">
+              {[
+                ['', 'Tüm kütüphane'],
+                ...Array.from(searchScopes.entries()).map(([key, group]) => [key, group.name]),
+              ].map(([key, title]) => (
+                <button key={key} onClick={() => selectScope(key)}>
+                  {title}
+                  {scopeKey === key && <Check />}
+                </button>
+              ))}
+              {notes.length > 0 && (
+                <button onClick={() => setDialog('group')}>
+                  Belge grubu seç
+                  <ChevronRight />
+                </button>
+              )}
+            </div>
+          </Modal>
+        )}
+        {dialog === 'group' && (
+          <Modal title="Belge grubu" close={() => setDialog(null)}>
+            <form
+              onSubmit={(e) => {
+                e.preventDefault()
+                const ids = new FormData(e.currentTarget).getAll('ids').map(String)
+                if (ids.length) {
+                  setCustomNoteIds(ids)
+                  selectScope('custom')
+                } else setNotice('En az bir belge seç.')
+              }}
+            >
+              {notes.map((note) => (
+                <label className="row" key={note.id}>
+                  <input
+                    type="checkbox"
+                    name="ids"
+                    defaultChecked={customNoteIds.includes(note.id)}
+                    value={note.id}
+                  />
+                  {note.name} · {folders(note).join(' / ')}
+                </label>
+              ))}
+              <div className="actions">
+                <button className="primary">Uygula</button>
+              </div>
+            </form>
+          </Modal>
+        )}
+        {dialog === 'help' && (
+          <Modal title="MedFöy nasıl kullanılır?" close={() => setDialog(null)}>
+            <p>
+              Notlarını ekle. Şıkkı yaz veya soru görselini yapıştır. Görselde arayacağın alanı
+              seçip okunan metni düzeltebilirsin.
+            </p>
+            <p>
+              “Notlarımda bul” ile kelime veya slayt düzeni arayabilirsin. Bir ifadenin notlarında
+              geçmesi, şıkkın doğru olduğunu göstermez.
+            </p>
+            <p>
+              Ctrl + K aramaya döner. Enter arar, Shift + Enter yeni satır ekler. Esc okuyucuyu
+              kapatır.
+            </p>
+            <p>Notların bu tarayıcıda tutulur. Gerçek hasta verisi veya kişisel bilgi ekleme.</p>
+            {!isLibraryEmpty && (
+              <button
+                className="outline"
+                onClick={() => {
+                  setDialog(null)
+                  void loadSampleLibrary()
+                }}
+              >
+                Örnek kütüphaneyi dene
+              </button>
+            )}
+          </Modal>
+        )}
+        {dialog === 'settings' && (
+          <Settings
+            close={() => setDialog(null)}
+            hasPersistentStorage={hasPersistentStorage}
+            onPersistenceChange={setHasPersistentStorage}
+            restored={() => {
+              resetSearch()
+              setScopeKey('')
+              navigateTo('work')
+            }}
+          />
+        )}
+      </div>
+    </Desk.Provider>
+  )
+}
