@@ -1,0 +1,44 @@
+/* global urls, key */
+self.addEventListener('install', (event) => {
+  event.waitUntil(
+    (async () => {
+      const cache = await caches.open(key)
+      for (let i = 0; i < urls.length; i += 12)
+        await cache.addAll(
+          urls.slice(i, i + 12).map((url) => new Request(url, { cache: 'reload' })),
+        )
+      await self.skipWaiting()
+    })(),
+  )
+})
+self.addEventListener('activate', (event) => {
+  event.waitUntil(
+    (async () => {
+      for (const old of await caches.keys())
+        if (old.startsWith('medfoy-shell-') && old !== key) await caches.delete(old)
+      await self.clients.claim()
+    })(),
+  )
+})
+self.addEventListener('fetch', (event) => {
+  const request = event.request
+  const { pathname, origin, search } = new URL(request.url)
+  // Next adds a content hash to the icon links in the document head.
+  const isIcon = ['/icon.svg', '/apple-icon.png', '/favicon.ico'].includes(pathname)
+  if (
+    request.method !== 'GET' ||
+    origin !== self.location.origin ||
+    (search && !isIcon) ||
+    request.headers.has('Authorization') ||
+    request.headers.has('RSC') ||
+    !urls.includes(pathname)
+  )
+    return
+  if (pathname === '/' && request.mode !== 'navigate') return
+  event.respondWith(
+    (async () => {
+      const cache = await caches.open(key)
+      return (await cache.match(pathname, { ignoreVary: true })) ?? fetch(request)
+    })(),
+  )
+})
