@@ -1,10 +1,13 @@
 """Separate synthetic corpus. The search code never reads these files or expected answers."""
 
+import json
+
 from fixtures import bold, page, rect, regular, start, tmp, write
 from PIL import Image, ImageDraw, ImageFont
 from pypdf import PdfReader, PdfWriter
 from pypdf.generic import RectangleObject
 from reportlab.lib.utils import ImageReader
+from reportlab.pdfbase import pdfmetrics
 
 
 def add(c, title, rows):
@@ -133,7 +136,11 @@ def corpus():
 
 def geometry():
     c = start(tmp / "points.pdf")
+    font, size = "Regular", 20
+    ascent, descent = pdfmetrics.getAscentDescent(font, size)
+    pages = []
     for i in range(3):
+        boxes = []
         for x, y, text in [
             (69, 72, "Alfa"),
             (643, 72, "Beta"),
@@ -141,9 +148,20 @@ def geometry():
             (643, 438, "Delta"),
             (367, 251, "Sigma"),
         ]:
-            write(c, x, y, text + str(i + 1), 20)
+            word = text + str(i + 1)
+            write(c, x, y, word, size, font)
+            boxes.append({
+                "word": word,
+                "x": x,
+                "y": y - ascent,
+                "width": pdfmetrics.stringWidth(word, font, size),
+                "height": ascent - descent,
+            })
+        pages.append(boxes)
         c.showPage()
     c.save()
+    # Arial and DejaVu Sans have different metrics. Keep the reference independent of PDF.js.
+    (tmp / "corners.json").write_text(json.dumps(pages), encoding="utf-8")
     pdf = PdfReader(tmp / "points.pdf")
     pdf.pages[1].rotate(90)
     pdf.pages[2].cropbox = RectangleObject([40, 30, 760, 470])
