@@ -1,0 +1,450 @@
+import { useState } from 'react'
+import {
+  BookOpen,
+  ChevronDown,
+  FileText,
+  FileImage,
+  Folder,
+  MoreHorizontal,
+  Pause,
+  Play,
+  RefreshCw,
+  Trash2,
+  Tag,
+  FileUp,
+  Save,
+} from 'lucide-react'
+import { db, forget } from '@/lib/storage'
+import { enqueue, pause } from '@/lib/ingest'
+import {
+  type Note,
+  type Place,
+  type Block,
+  type Scan,
+  size,
+  regionNames,
+  errorText,
+} from '@/lib/types'
+import { normalize } from '@/lib/terms'
+import { Modal } from './Common'
+import { Paper } from './Paper'
+import { locationOf } from '@/lib/geometry'
+
+export function folders(place: Place) {
+  return [place.term, place.board, place.course].filter(Boolean)
+}
+export function scopes(notes: Note[]) {
+  const groups = new Map<string, { name: string; ids: string[] }>()
+  for (const note of notes) {
+    const parts = folders(note)
+    if (!parts.length) parts.push('Sınıflandırılmamış')
+    for (let i = 0; i < parts.length; i++) {
+      const path = parts.slice(0, i + 1),
+        key = JSON.stringify(path)
+      const group = groups.get(key) ?? { name: path.join(' / '), ids: [] }
+      group.ids.push(note.id)
+      groups.set(key, group)
+    }
+  }
+  return groups
+}
+export function Tree({
+  notes,
+  scope,
+  choose,
+  manage,
+  open,
+}: {
+  notes: Note[]
+  scope: string
+  choose: (s: string) => void
+  manage: (n: Note) => void
+  open: (n: Note) => void
+}) {
+  const [collapsedFolders, setCollapsedFolders] = useState<string[]>([])
+  const groups = scopes(notes)
+  return (
+    <div className="tree">
+      {Array.from(groups.entries()).map(([key, group]) => {
+        const path = JSON.parse(key) as string[]
+        const collapsed = collapsedFolders.includes(key)
+        if (collapsedFolders.some((h) => h !== key && key.startsWith(h.slice(0, -1) + ',')))
+          return null
+        return (
+          <div key={key} style={{ paddingLeft: (path.length - 1) * 9 }}>
+            <div className={'row treeFolder ' + (scope === key ? 'selected' : '')}>
+              <button
+                className="icon"
+                aria-label={collapsed ? 'Genişlet' : 'Daralt'}
+                onClick={() =>
+                  setCollapsedFolders(
+                    collapsed
+                      ? collapsedFolders.filter((h) => h !== key)
+                      : [...collapsedFolders, key],
+                  )
+                }
+              >
+                <ChevronDown style={{ transform: collapsed ? 'rotate(-90deg)' : '' }} />
+              </button>
+              <button className="grow" onClick={() => choose(key)} title={group.name}>
+                <Folder />
+                <span className="ellipsis">{path.at(-1)}</span>
+              </button>
+            </div>
+            {!collapsed &&
+              notes
+                .filter(
+                  (note) =>
+                    group.ids.includes(note.id) &&
+                    Math.max(1, folders(note).length) === path.length,
+                )
+                .map((note) => (
+                  <div key={note.id} className="row treeNote">
+                    <button title={note.name} className="grow" onClick={() => open(note)}>
+                      <FileText />
+                      <span className="ellipsis">{note.name}</span>
+                    </button>
+                    <button
+                      className="icon"
+                      aria-label={note.name + ' işlemleri'}
+                      onClick={() => manage(note)}
+                    >
+                      <MoreHorizontal />
+                    </button>
+                  </div>
+                ))}
+          </div>
+        )
+      })}
+    </div>
+  )
+}
+export function PlaceFields({
+  value,
+  onChange,
+  notes,
+}: {
+  value: Place
+  onChange: (p: Place) => void
+  notes: Note[]
+}) {
+  return (
+    <div className="fields">
+      {(['term', 'board', 'course'] as const).map((field, i) => (
+        <label key={field}>
+          {['Dönem', 'Kurul veya staj', 'Ders'][i]}
+          <input
+            maxLength={65}
+            list={field}
+            value={value[field]}
+            onChange={(e) => onChange({ ...value, [field]: e.target.value })}
+            placeholder="İsteğe bağlı"
+          />
+          <datalist id={field}>
+            {Array.from(new Set(notes.map((n) => n[field]))).map((v) => (
+              <option value={v} key={v} />
+            ))}
+          </datalist>
+        </label>
+      ))}
+    </div>
+  )
+}
+export function Progress({ note }: { note: Note }) {
+  return (
+    <small className="progress">
+      {note.store === 'missing'
+        ? 'Orijinali seç'
+        : note.total
+          ? note.ready + '/' + note.total + ' sayfa hazır'
+          : note.state === 'error'
+            ? 'Açılamadı'
+            : 'Belge okunuyor…'}
+      {note.state === 'paused'
+        ? ' · Duraklatıldı'
+        : note.state === 'error' && note.total
+          ? ' · Hata'
+          : ''}
+    </small>
+  )
+}
+export function NoteList({
+  notes,
+  manage,
+  open,
+}: {
+  notes: Note[]
+  manage: (n: Note) => void
+  open: (n: Note) => void
+}) {
+  return (
+    <div className="noteList">
+      {notes.map((note) => (
+        <div className="row file" key={note.id}>
+          <button className="grow" onClick={() => open(note)}>
+            <span className="fileIcon">{note.kind === 'pdf' ? <FileText /> : <FileImage />}</span>
+            <span className="grow left">
+              <strong className="ellipsis">{note.name}</strong>
+              <small>
+                {size(note.size)} · <Progress note={note} />
+              </small>
+              {note.total > note.ready && note.store !== 'missing' && (
+                <progress
+                  className="fileMeter"
+                  aria-label="Hazır sayfalar"
+                  value={note.ready}
+                  max={note.total}
+                />
+              )}
+            </span>
+          </button>
+          {note.state === 'indexing' && (
+            <button className="icon" title="Duraklat" onClick={() => pause(note.id)}>
+              <Pause />
+            </button>
+          )}
+          {note.state === 'paused' && note.store !== 'missing' && (
+            <button className="icon" title="Devam et" onClick={() => enqueue(note)}>
+              <Play />
+            </button>
+          )}
+          <button className="icon" aria-label={'Düzenle ' + note.name} onClick={() => manage(note)}>
+            <MoreHorizontal />
+          </button>
+        </div>
+      ))}
+    </div>
+  )
+}
+export function Manage({
+  note,
+  notes,
+  close,
+  replace,
+  removed,
+  open,
+  moved,
+}: {
+  note: Note
+  notes: Note[]
+  close: () => void
+  replace: () => void
+  removed: () => void
+  open: () => void
+  moved: () => void
+}) {
+  const [noteName, setNoteName] = useState(note.name)
+  const [place, setPlace] = useState<Place>({
+    term: note.term,
+    board: note.board,
+    course: note.course,
+  })
+  const [confirmDeletion, setConfirmDeletion] = useState(false)
+  const [error, setError] = useState('')
+  return (
+    <Modal title="Belgeyi düzenle" close={close}>
+      <label>
+        Dosya adı
+        <input maxLength={200} value={noteName} onChange={(e) => setNoteName(e.target.value)} />
+      </label>
+      <PlaceFields value={place} onChange={setPlace} notes={notes} />
+      <div className="row between">
+        <Progress note={note} />
+        <small>
+          {size(note.size)} · SHA-256 {note.hash.slice(0, 10)}
+        </small>
+      </div>
+      {note.store === 'missing' && (
+        <p>Aynı içeriğe sahip orijinali seçerek bağlantıları geri yükle.</p>
+      )}
+      {note.error && <p role="alert">{note.error}</p>}
+      {Object.entries(note.failures).map(([page, message]) => (
+        <div className="row between" key={page}>
+          s. {page} · {message}
+          <button onClick={() => enqueue(note, +page)}>
+            <RefreshCw />
+            Tekrar dene
+          </button>
+        </div>
+      ))}
+      <div className="row wrap">
+        {note.store !== 'missing' && note.total > 0 && (
+          <button className="outline" onClick={open}>
+            <BookOpen />
+            Aç
+          </button>
+        )}
+        {note.store !== 'missing' && note.state !== 'ready' && (
+          <button
+            className="outline"
+            onClick={() => (note.state === 'indexing' ? pause(note.id) : enqueue(note))}
+          >
+            {note.state === 'indexing' ? 'Duraklat' : 'İşlemeyi sürdür'}
+          </button>
+        )}
+        <button className="outline" onClick={replace}>
+          <FileUp />
+          {note.store === 'missing' ? 'Orijinali seç' : 'Yeni sürüm ekle'}
+        </button>
+      </div>
+      {note.store !== 'missing' && (
+        <small>Yeni sürüm ayrı bir belge olur. Önceki kaynak bağlantıları korunur.</small>
+      )}
+      {error && <p role="alert">{error}</p>}
+      {confirmDeletion ? (
+        <>
+          <p>
+            Orijinal belge ve dizini bu tarayıcıdan silinecek. Kayıtlı bağlantılar kullanılamayacak.
+          </p>
+          <div className="actions">
+            <button onClick={() => setConfirmDeletion(false)}>Vazgeç</button>
+            <button
+              className="danger"
+              onClick={async () => {
+                try {
+                  await pause(note.id)
+                  await forget(note)
+                  removed()
+                } catch (e) {
+                  setError(errorText(e))
+                }
+              }}
+            >
+              Kalıcı olarak sil
+            </button>
+          </div>
+        </>
+      ) : (
+        <div className="actions">
+          <button className="danger" onClick={() => setConfirmDeletion(true)}>
+            <Trash2 />
+            Sil
+          </button>
+          <div className="grow" />
+          <button
+            className="primary"
+            disabled={!noteName.trim()}
+            onClick={async () => {
+              await db.notes.update(note.id, { name: noteName.trim(), ...place })
+              if (
+                place.term !== note.term ||
+                place.board !== note.board ||
+                place.course !== note.course
+              )
+                moved()
+              close()
+            }}
+          >
+            <Save />
+            Kaydet ve taşı
+          </button>
+        </div>
+      )}
+    </Modal>
+  )
+}
+export function Regions({
+  note,
+  scan,
+  initial,
+  close,
+  changed,
+}: {
+  note: Note
+  scan: Scan
+  initial?: string
+  close: () => void
+  changed: (b: Block) => void
+}) {
+  const [selectedRegionId, setSelectedRegionId] = useState(initial ?? scan.blocks[0].evidenceId)
+  const selectedBlock = scan.blocks.find((t) => t.evidenceId === selectedRegionId) ?? scan.blocks[0]
+  return (
+    <Modal title={'Bölgeler · s. ' + scan.pageNumber} close={close}>
+      <select
+        aria-label="Bölge"
+        value={selectedRegionId}
+        onChange={(e) => setSelectedRegionId(e.target.value)}
+      >
+        {scan.blocks.map((region, i) => (
+          <option value={region.evidenceId} key={region.evidenceId}>
+            {i + 1}. {regionNames[region.regionType]} · {locationOf(region.rects)} ·{' '}
+            {region.text.slice(0, 45)}
+          </option>
+        ))}
+      </select>
+      <Paper note={note} block={selectedBlock} pageNumber={selectedBlock.pageNumber} cropToBlock />
+      <form
+        key={selectedRegionId}
+        onSubmit={async (e) => {
+          e.preventDefault()
+          const data = new FormData(e.currentTarget)
+          const text = String(data.get('text') ?? selectedBlock.text).trim()
+          const tags = String(data.get('tags') ?? '')
+            .split(',')
+            .map((s) => s.trim())
+            .filter(Boolean)
+          const updated = {
+            ...selectedBlock,
+            text,
+            tags,
+            normalized: normalize(text),
+            corrected: text !== selectedBlock.original,
+          }
+          const blocks = scan.blocks.map((t) =>
+            t === selectedBlock
+              ? updated
+              : t.related.includes(selectedBlock.evidenceId) && selectedBlock.text
+                ? { ...t, context: t.context.replace(selectedBlock.text, text) }
+                : t,
+          )
+          await db.transaction('rw', db.pages, db.vectors, db.questions, async () => {
+            await db.pages.put({ ...scan, blocks })
+            if (text !== selectedBlock.text)
+              await db.questions.toCollection().modify((question) => {
+                for (const option of question.options)
+                  for (const link of option.links)
+                    if (
+                      link.source.region === selectedBlock.evidenceId &&
+                      link.source.hash === note.hash
+                    ) {
+                      link.review = link.review === 'rejected' ? 'rejected' : 'candidate'
+                      link.quote = text
+                      link.effect = 'unknown'
+                      link.old = undefined
+                      link.replacement = undefined
+                      link.word = ''
+                      link.updated = Date.now()
+                    }
+              })
+            await db.vectors.where('documentId').equals(note.id).delete()
+          })
+          changed(updated)
+        }}
+      >
+        {selectedBlock.confidence !== null ? (
+          <label>
+            OCR metnini düzelt · %{selectedBlock.confidence}
+            <textarea name="text" required defaultValue={selectedBlock.text} maxLength={1800} />
+          </label>
+        ) : (
+          <p>{selectedBlock.text || selectedBlock.context}</p>
+        )}
+        <label>
+          Konu etiketleri
+          <input
+            name="tags"
+            maxLength={350}
+            defaultValue={selectedBlock.tags.join(', ')}
+            placeholder="Virgülle ayır"
+          />
+        </label>
+        <div className="actions">
+          <button className="primary">
+            <Tag />
+            Kaydet ve dizini güncelle
+          </button>
+        </div>
+      </form>
+    </Modal>
+  )
+}
