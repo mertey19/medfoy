@@ -1,0 +1,27 @@
+import { expect, test } from '@playwright/test'
+import { btn, garden } from './flows'
+test('Başlık ve renk aynı, yazısız şekil kırpma ve ölçek', async ({ page: p }) => {
+  await garden(p)
+  await btn(p, 'Görsel hafıza').click()
+  await p.getByLabel('Görsel yükle').setInputFiles('tmp/pdfs/shape.png')
+  await btn(p, 'Benzerini bul').click()
+  const hits = p.locator('.visualHit')
+  await expect(hits).toHaveCount(2, { timeout: 10000 })
+  await expect(hits.first()).toContainText('s. 3')
+  await expect(hits.first()).toContainText('Piksel')
+  await p.getByLabel('Görsel yükle').setInputFiles([])
+  await p.getByLabel('Hatırladığın ayrıntı').fill('mor')
+  await btn(p, 'Benzerini bul').click()
+  await expect(hits.first()).toContainText('Yalnızca renk')
+  await btn(p, 'Nottan alan çiz').click()
+  await p.locator('.v2 input[type=number]').fill('2')
+  await expect(p.locator('.surface canvas')).toBeVisible()
+  const box = (await p.locator('.surface canvas').boundingBox())!
+  await p.mouse.move(box.x + box.width * 0.26, box.y + box.height * 0.37)
+  await p.mouse.down()
+  await p.mouse.move(box.x + box.width * 0.74, box.y + box.height * 0.88)
+  await p.mouse.up()
+  await btn(p, 'Benzerini bul').click()
+  await expect(hits.first()).toContainText('s. 2')
+  await expect(hits.first()).toContainText('Piksel')
+})
