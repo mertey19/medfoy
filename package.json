@@ -1,0 +1,48 @@
+{
+  "name": "medfoy",
+  "version": "2.0.0",
+  "private": true,
+  "scripts": {
+    "icons": "node scripts/icons.mjs",
+    "assets": "node scripts/assets.mjs",
+    "dev": "npm run assets && next dev --webpack -H 127.0.0.1",
+    "build": "npm run assets && next build --webpack && node scripts/offline.mjs",
+    "start": "next start -H 127.0.0.1",
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint .",
+    "test": "tsx --test tests/*.test.ts",
+    "test:e2e": "playwright test",
+    "fixtures": "python scripts/fixtures.py && python scripts/corpus.py && python scripts/v2.py",
+    "bench": "node scripts/bench.mjs"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.20.0",
+    "@fontsource-variable/dm-sans": "^5.3.1",
+    "@huggingface/transformers": "^3.8.1",
+    "@noble/hashes": "^2.5.0",
+    "@tesseract.js-data/eng": "^1.0.0",
+    "@tesseract.js-data/tur": "^1.0.0",
+    "dexie": "^4.4.7",
+    "dexie-react-hooks": "^4.4.0",
+    "lucide-react": "^1.91.0",
+    "next": "^16.5.1",
+    "pdfjs-dist": "6.5.438",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "sharp": "^0.34.5",
+    "tesseract.js": "^7.0.0",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.66.0",
+    "@types/node": "^26.6.12",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "esbuild": "^0.28.2",
+    "eslint": "^9.39.5",
+    "eslint-config-next": "^16.5.1",
+    "prettier": "^3.10.2",
+    "tsx": "^4.23.16",
+    "typescript": "^5.9.3"
+  }
+}

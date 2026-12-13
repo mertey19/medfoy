@@ -1,0 +1,7 @@
+* text=auto eol=lf
+*.pdf binary
+*.mfy binary
+*.ico binary
+*.png binary
+*.webp binary
+*.ps1 text eol=crlf
