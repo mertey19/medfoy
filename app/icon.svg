@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <defs>
+    <linearGradient id="jade" x1="0.2" y1="0" x2="0.8" y2="1">
+      <stop stop-color="#20b39c"/>
+      <stop offset="1" stop-color="#007565"/>
+    </linearGradient>
+    <linearGradient id="fold" x1="0.25" y1="0" x2="0.9" y2="1">
+      <stop stop-color="#d7fff4"/>
+      <stop offset="1" stop-color="#71e5bf"/>
+    </linearGradient>
+  </defs>
+  <rect width="64" height="64" rx="17" fill="url(#jade)"/>
+  <g id="monogram">
+    <path fill="url(#fold)" d="M9 44V23c0-3.5 3.4-5.2 6.3-3.4L32 31v12l-12.5-8.5V51q0 1.8-1.6 1l-7.4-5Q9 46 9 44Z"/>
+    <path fill="#fff" d="M55 44V23c0-3.5-3.4-5.2-6.3-3.4L23.2 37 32 43l12.5-8.5V51q0 1.8 1.6 1l7.4-5Q55 46 55 44Z"/>
+    <path d="M32 11v11m-5.5-5.5h11" stroke="#fff" stroke-width="5" stroke-linecap="round"/>
+  </g>
+</svg>
