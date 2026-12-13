@@ -1,0 +1,1023 @@
+{
+  "cookies": [],
+  "origins": [
+    {
+      "origin": "http://127.0.0.1:3100",
+      "localStorage": [],
+      "indexedDB": [
+        {
+          "name": "medfoy-1",
+          "version": 10,
+          "stores": [
+            {
+              "name": "history",
+              "autoIncrement": false,
+              "records": [
+                {
+                  "value": {
+                    "id": "71b859d6-6cbc-42ce-8c7c-bd1aa3196f1e",
+                    "query": "Merkez halka petrol yeşilidir",
+                    "stem": "",
+                    "mode": 0,
+                    "created": 1797161831582,
+                    "scope": "",
+                    "source": "9ee44041-9858-4346-91d4-241725b52be9.3.4",
+                    "version": "1db5f2a370a9880de7dd6464db32f2dd89731abb6fc6ea830d121a8bdc722425",
+                    "page": 3,
+                    "documentId": "9ee44041-9858-4346-91d4-241725b52be9"
+                  }
+                }
+              ],
+              "indexes": [
+                {
+                  "name": "created",
+                  "multiEntry": false,
+                  "unique": false,
+                  "keyPath": "created"
+                }
+              ],
+              "keyPath": "id"
+            },
+            {
+              "name": "notes",
+              "autoIncrement": false,
+              "records": [
+                {
+                  "value": {
+                    "term": "",
+                    "board": "",
+                    "course": "",
+                    "id": "9ee44041-9858-4346-91d4-241725b52be9",
+                    "name": "Atlas.pdf",
+                    "hash": "1db5f2a370a9880de7dd6464db32f2dd89731abb6fc6ea830d121a8bdc722425",
+                    "kind": "pdf",
+                    "size": 77780,
+                    "store": "opfs",
+                    "total": 3,
+                    "ready": 3,
+                    "state": "ready",
+                    "created": 1797161831149,
+                    "failures": {}
+                  }
+                }
+              ],
+              "indexes": [
+                {
+                  "name": "created",
+                  "multiEntry": false,
+                  "unique": false,
+                  "keyPath": "created"
+                },
+                {
+                  "name": "hash",
+                  "multiEntry": false,
+                  "unique": true,
+                  "keyPath": "hash"
+                }
+              ],
+              "keyPath": "id"
+            },
+            {
+              "name": "pages",
+              "autoIncrement": false,
+              "records": [
+                {
+                  "value": {
+                    "key": "9ee44041-9858-4346-91d4-241725b52be9.1",
+                    "documentId": "9ee44041-9858-4346-91d4-241725b52be9",
+                    "pageNumber": 1,
+                    "blocks": [
+                      {
+                        "evidenceId": "9ee44041-9858-4346-91d4-241725b52be9.1.0",
+                        "documentId": "9ee44041-9858-4346-91d4-241725b52be9",
+                        "versionHash": "1db5f2a370a9880de7dd6464db32f2dd89731abb6fc6ea830d121a8bdc722425",
+                        "pageNumber": 1,
+                        "regionType": "paragraph",
+                        "parentRegionId": null,
+                        "original": "MEDFÖY",
+                        "text": "MEDFÖY",
+                        "normalized": "medfoy",
+                        "confidence": null,
+                        "rects": [
+                          {
+                            "x": 0.06375,
+                            "y": 0.06855244755244755,
+                            "width": 0.06416748,
+                            "height": 0.023999999999999994
+                          }
+                        ],
+                        "width": 800,
+                        "height": 500,
+                        "rotation": 0,
+                        "indexVersion": 1,
+                        "related": [],
+                        "tags": [],
+                        "context": ""
+                      },
+                      {
+                        "evidenceId": "9ee44041-9858-4346-91d4-241725b52be9.1.1",
+                        "documentId": "9ee44041-9858-4346-91d4-241725b52be9",
+                        "versionHash": "1db5f2a370a9880de7dd6464db32f2dd89731abb6fc6ea830d121a8bdc722425",
+                        "pageNumber": 1,
+                        "regionType": "paragraph",
+                        "parentRegionId": null,
+                        "original": "/",
+                        "text": "/",
+                        "normalized": "",
+                        "confidence": null,
+                        "rects": [
+                          {
+                            "x": 0.1445874,
+                            "y": 0.06855244755244755,
+                            "width": 0.004167480000000001,
+                            "height": 0.023999999999999994
+                          }
+                        ],
+                        "width": 800,
+                        "height": 500,
+                        "rotation": 0,
+                        "indexVersion": 1,
+                        "related": [],
+                        "tags": [],
+                        "context": ""
+                      },
+                      {
+                        "evidenceId": "9ee44041-9858-4346-91d4-241725b52be9.1.2",
+                        "documentId": "9ee44041-9858-4346-91d4-241725b52be9",
+                        "versionHash": "1db5f2a370a9880de7dd6464db32f2dd89731abb6fc6ea830d121a8bdc722425",
+                        "pageNumber": 1,
+                        "regionType": "paragraph",
+                        "parentRegionId": null,
+                        "original": "SENTETİK ÇALIŞMA NOTU",
+                        "text": "SENTETİK ÇALIŞMA NOTU",
+                        "normalized": "sentetik calisma notu",
+                        "confidence": null,
+                        "rects": [
+                          {
+                            "x": 0.16542479999999998,
+                            "y": 0.06855244755244755,
+                            "width": 0.19333007699999993,
+                            "height": 0.023999999999999994
+                          }
+                        ],
+                        "width": 800,
+                        "height": 500,
+                        "rotation": 0,
+                        "indexVersion": 1,
+                        "related": [],
+                        "tags": [],
+                        "context": ""
+                      },
+                      {
+                        "evidenceId": "9ee44041-9858-4346-91d4-241725b52be9.1.3",
+                        "documentId": "9ee44041-9858-4346-91d4-241725b52be9",
+                        "versionHash": "1db5f2a370a9880de7dd6464db32f2dd89731abb6fc6ea830d121a8bdc722425",
+                        "pageNumber": 1,
+                        "regionType": "title",
+                        "parentRegionId": null,
+                        "original": "Renkli kesitler",
+                        "text": "Renkli kesitler",
+                        "normalized": "renkli kesitler",
+                        "confidence": null,
+                        "rects": [
+                          {
+                            "x": 0.06375,
+                            "y": 0.14338111888111887,
+                            "width": 0.25429685999999996,
+                            "height": 0.06
+                          }
+                        ],
+                        "width": 800,
+                        "height": 500,
+                        "rotation": 0,
+                        "indexVersion": 1,
+                        "related": [
+                          "9ee44041-9858-4346-91d4-241725b52be9.1.4",
+                          "9ee44041-9858-4346-91d4-241725b52be9.1.5",
+                          "9ee44041-9858-4346-91d4-241725b52be9.1.6",
+                          "9ee44041-9858-4346-91d4-241725b52be9.1.7",
+                          "9ee44041-9858-4346-91d4-241725b52be9.1.8"
+                        ],
+                        "tags": [],
+                        "context": ""
+                      },
+                      {
+                        "evidenceId": "9ee44041-9858-4346-91d4-241725b52be9.1.4",
+                        "documentId": "9ee44041-9858-4346-91d4-241725b52be9",
+                        "versionHash": "1db5f2a370a9880de7dd6464db32f2dd89731abb6fc6ea830d121a8bdc722425",
+                        "pageNumber": 1,
+                        "regionType": "paragraph",
+                        "parentRegionId": "9ee44041-9858-4346-91d4-241725b52be9.1.3",
+                        "original": "Kuzey serisi",
+                        "text": "Kuzey serisi",
+                        "normalized": "kuzey serisi",
+                        "confidence": null,
+                        "rects": [
+                          {
+                            "x": 0.065,
+                            "y": 0.3211048951048951,
+                            "width": 0.17509276499999998,
+                            "height": 0.04799999999999999
+                          }
+                        ],
+                        "width": 800,
+                        "height": 500,
+                        "rotation": 0,
+                        "indexVersion": 1,
+                        "related": [],
+                        "tags": [],
+                        "context": ""
+                      },
+                      {
+                        "evidenceId": "9ee44041-9858-4346-91d4-241725b52be9.1.5",
+                        "documentId": "9ee44041-9858-4346-91d4-241725b52be9",
+                        "versionHash": "1db5f2a370a9880de7dd6464db32f2dd89731abb6fc6ea830d121a8bdc722425",
+                        "pageNumber": 1,
+                        "regionType": "paragraph",
+                        "parentRegionId": "9ee44041-9858-4346-91d4-241725b52be9.1.3",
+                        "original": "Çınar kesitinde dış halka mavi renktedir.",
+                        "text": "Çınar kesitinde dış halka mavi renktedir.",
+                        "normalized": "cinar kesitinde dis halka mavi renktedir",
+                        "confidence": null,
+                        "rects": [
+                          {
+                            "x": 0.065,
+                            "y": 0.4188286713286713,
+                            "width": 0.40017698324999995,
+                            "height": 0.03600000000000003
+                          }
+                        ],
+                        "width": 800,
+                        "height": 500,
+                        "rotation": 0,
+                        "indexVersion": 1,
+                        "related": [],
+                        "tags": [],
+                        "context": ""
+                      },
+                      {
+                        "evidenceId": "9ee44041-9858-4346-91d4-241725b52be9.1.6",
+                        "documentId": "9ee44041-9858-4346-91d4-241725b52be9",
+                        "versionHash": "1db5f2a370a9880de7dd6464db32f2dd89731abb6fc6ea830d121a8bdc722425",
+                        "pageNumber": 1,
+                        "regionType": "paragraph",
+                        "parentRegionId": "9ee44041-9858-4346-91d4-241725b52be9.1.3",
+                        "original": "İç bölgede üç küçük benek bulunur.",
+                        "text": "İç bölgede üç küçük benek bulunur.",
+                        "normalized": "ic bolgede uc kucuk benek bulunur",
+                        "confidence": null,
+                        "rects": [
+                          {
+                            "x": 0.065,
+                            "y": 0.5228286713286714,
+                            "width": 0.3539904569999999,
+                            "height": 0.03599999999999992
+                          }
+                        ],
+                        "width": 800,
+                        "height": 500,
+                        "rotation": 0,
+                        "indexVersion": 1,
+                        "related": [],
+                        "tags": [],
+                        "context": ""
+                      },
+                      {
+                        "evidenceId": "9ee44041-9858-4346-91d4-241725b52be9.1.7",
+                        "documentId": "9ee44041-9858-4346-91d4-241725b52be9",
+                        "versionHash": "1db5f2a370a9880de7dd6464db32f2dd89731abb6fc6ea830d121a8bdc722425",
+                        "pageNumber": 1,
+                        "regionType": "paragraph",
+                        "parentRegionId": "9ee44041-9858-4346-91d4-241725b52be9.1.3",
+                        "original": "Kenar çizgisi turkuazdır.",
+                        "text": "Kenar çizgisi turkuazdır.",
+                        "normalized": "kenar cizgisi turkuazdir",
+                        "confidence": null,
+                        "rects": [
+                          {
+                            "x": 0.065,
+                            "y": 0.6268286713286714,
+                            "width": 0.24009520500000003,
+                            "height": 0.03600000000000003
+                          }
+                        ],
+                        "width": 800,
+                        "height": 500,
+                        "rotation": 0,
+                        "indexVersion": 1,
+                        "related": [],
+                        "tags": [],
+                        "context": ""
+                      },
+                      {
+                        "evidenceId": "9ee44041-9858-4346-91d4-241725b52be9.1.8",
+                        "documentId": "9ee44041-9858-4346-91d4-241725b52be9",
+                        "versionHash": "1db5f2a370a9880de7dd6464db32f2dd89731abb6fc6ea830d121a8bdc722425",
+                        "pageNumber": 1,
+                        "regionType": "paragraph",
+                        "parentRegionId": "9ee44041-9858-4346-91d4-241725b52be9.1.3",
+                        "original": "Kurgu materyal • Tıbbi bilgi içermez",
+                        "text": "Kurgu materyal • Tıbbi bilgi içermez",
+                        "normalized": "kurgu materyal tibbi bilgi icermez",
+                        "confidence": null,
+                        "rects": [
+                          {
+                            "x": 0.06375,
+                            "y": 0.9265524475524476,
+                            "width": 0.2528393444999998,
+                            "height": 0.02400000000000002
+                          }
+                        ],
+                        "width": 800,
+                        "height": 500,
+                        "rotation": 0,
+                        "indexVersion": 1,
+                        "related": [],
+                        "tags": [],
+                        "context": ""
+                      }
+                    ]
+                  }
+                },
+                {
+                  "value": {
+                    "key": "9ee44041-9858-4346-91d4-241725b52be9.2",
+                    "documentId": "9ee44041-9858-4346-91d4-241725b52be9",
+                    "pageNumber": 2,
+                    "blocks": [
+                      {
+                        "evidenceId": "9ee44041-9858-4346-91d4-241725b52be9.2.0",
+                        "documentId": "9ee44041-9858-4346-91d4-241725b52be9",
+                        "versionHash": "1db5f2a370a9880de7dd6464db32f2dd89731abb6fc6ea830d121a8bdc722425",
+                        "pageNumber": 2,
+                        "regionType": "paragraph",
+                        "parentRegionId": null,
+                        "original": "MEDFÖY",
+                        "text": "MEDFÖY",
+                        "normalized": "medfoy",
+                        "confidence": null,
+                        "rects": [
+                          {
+                            "x": 0.06375,
+                            "y": 0.06855244755244755,
+                            "width": 0.06416748,
+                            "height": 0.023999999999999994
+                          }
+                        ],
+                        "width": 800,
+                        "height": 500,
+                        "rotation": 0,
+                        "indexVersion": 1,
+                        "related": [],
+                        "tags": [],
+                        "context": ""
+                      },
+                      {
+                        "evidenceId": "9ee44041-9858-4346-91d4-241725b52be9.2.1",
+                        "documentId": "9ee44041-9858-4346-91d4-241725b52be9",
+                        "versionHash": "1db5f2a370a9880de7dd6464db32f2dd89731abb6fc6ea830d121a8bdc722425",
+                        "pageNumber": 2,
+                        "regionType": "paragraph",
+                        "parentRegionId": null,
+                        "original": "/",
+                        "text": "/",
+                        "normalized": "",
+                        "confidence": null,
+                        "rects": [
+                          {
+                            "x": 0.1445874,
+                            "y": 0.06855244755244755,
+                            "width": 0.004167480000000001,
+                            "height": 0.023999999999999994
+                          }
+                        ],
+                        "width": 800,
+                        "height": 500,
+                        "rotation": 0,
+                        "indexVersion": 1,
+                        "related": [],
+                        "tags": [],
+                        "context": ""
+                      },
+                      {
+                        "evidenceId": "9ee44041-9858-4346-91d4-241725b52be9.2.2",
+                        "documentId": "9ee44041-9858-4346-91d4-241725b52be9",
+                        "versionHash": "1db5f2a370a9880de7dd6464db32f2dd89731abb6fc6ea830d121a8bdc722425",
+                        "pageNumber": 2,
+                        "regionType": "paragraph",
+                        "parentRegionId": null,
+                        "original": "SENTETİK ÇALIŞMA NOTU",
+                        "text": "SENTETİK ÇALIŞMA NOTU",
+                        "normalized": "sentetik calisma notu",
+                        "confidence": null,
+                        "rects": [
+                          {
+                            "x": 0.16542479999999998,
+                            "y": 0.06855244755244755,
+                            "width": 0.19333007699999993,
+                            "height": 0.023999999999999994
+                          }
+                        ],
+                        "width": 800,
+                        "height": 500,
+                        "rotation": 0,
+                        "indexVersion": 1,
+                        "related": [],
+                        "tags": [],
+                        "context": ""
+                      },
+                      {
+                        "evidenceId": "9ee44041-9858-4346-91d4-241725b52be9.2.3",
+                        "documentId": "9ee44041-9858-4346-91d4-241725b52be9",
+                        "versionHash": "1db5f2a370a9880de7dd6464db32f2dd89731abb6fc6ea830d121a8bdc722425",
+                        "pageNumber": 2,
+                        "regionType": "title",
+                        "parentRegionId": null,
+                        "original": "Mercan serisi",
+                        "text": "Mercan serisi",
+                        "normalized": "mercan serisi",
+                        "confidence": null,
+                        "rects": [
+                          {
+                            "x": 0.06375,
+                            "y": 0.14338111888111887,
+                            "width": 0.23972166749999999,
+                            "height": 0.06
+                          }
+                        ],
+                        "width": 800,
+                        "height": 500,
+                        "rotation": 0,
+                        "indexVersion": 1,
+                        "related": [
+                          "9ee44041-9858-4346-91d4-241725b52be9.2.8"
+                        ],
+                        "tags": [],
+                        "context": ""
+                      },
+                      {
+                        "evidenceId": "9ee44041-9858-4346-91d4-241725b52be9.2.4",
+                        "documentId": "9ee44041-9858-4346-91d4-241725b52be9",
+                        "versionHash": "1db5f2a370a9880de7dd6464db32f2dd89731abb6fc6ea830d121a8bdc722425",
+                        "pageNumber": 2,
+                        "regionType": "table",
+                        "parentRegionId": null,
+                        "original": "Kesit · Halka rengi · İşaret",
+                        "text": "Kesit · Halka rengi · İşaret",
+                        "normalized": "kesit halka rengi isaret",
+                        "confidence": null,
+                        "rects": [
+                          {
+                            "x": 0.0925,
+                            "y": 0.3355874125874126,
+                            "width": 0.06113281000000001,
+                            "height": 0.03999999999999998
+                          },
+                          {
+                            "x": 0.36,
+                            "y": 0.3355874125874126,
+                            "width": 0.13477782500000007,
+                            "height": 0.03999999999999998
+                          },
+                          {
+                            "x": 0.69125,
+                            "y": 0.3355874125874126,
+                            "width": 0.06671142249999995,
+                            "height": 0.03999999999999998
+                          }
+                        ],
+                        "width": 800,
+                        "height": 500,
+                        "rotation": 0,
+                        "indexVersion": 1,
+                        "related": [
+                          "9ee44041-9858-4346-91d4-241725b52be9.2.5",
+                          "9ee44041-9858-4346-91d4-241725b52be9.2.6",
+                          "9ee44041-9858-4346-91d4-241725b52be9.2.7"
+                        ],
+                        "tags": [],
+                        "context": ""
+                      },
+                      {
+                        "evidenceId": "9ee44041-9858-4346-91d4-241725b52be9.2.5",
+                        "documentId": "9ee44041-9858-4346-91d4-241725b52be9",
+                        "versionHash": "1db5f2a370a9880de7dd6464db32f2dd89731abb6fc6ea830d121a8bdc722425",
+                        "pageNumber": 2,
+                        "regionType": "row",
+                        "parentRegionId": "9ee44041-9858-4346-91d4-241725b52be9.2.4",
+                        "original": "Ladin · Yeşil · Daire",
+                        "text": "Ladin · Yeşil · Daire",
+                        "normalized": "ladin yesil daire",
+                        "confidence": null,
+                        "rects": [
+                          {
+                            "x": 0.0925,
+                            "y": 0.4595874125874126,
+                            "width": 0.06116943,
+                            "height": 0.03999999999999998
+                          },
+                          {
+                            "x": 0.36,
+                            "y": 0.4595874125874126,
+                            "width": 0.05418701250000002,
+                            "height": 0.03999999999999998
+                          },
+                          {
+                            "x": 0.69125,
+                            "y": 0.4595874125874126,
+                            "width": 0.05974120999999999,
+                            "height": 0.03999999999999998
+                          }
+                        ],
+                        "width": 800,
+                        "height": 500,
+                        "rotation": 0,
+                        "indexVersion": 1,
+                        "related": [
+                          "9ee44041-9858-4346-91d4-241725b52be9.2.4"
+                        ],
+                        "tags": [],
+                        "context": "Kesit · Halka rengi · İşaret"
+                      },
+                      {
+                        "evidenceId": "9ee44041-9858-4346-91d4-241725b52be9.2.6",
+                        "documentId": "9ee44041-9858-4346-91d4-241725b52be9",
+                        "versionHash": "1db5f2a370a9880de7dd6464db32f2dd89731abb6fc6ea830d121a8bdc722425",
+                        "pageNumber": 2,
+                        "regionType": "row",
+                        "parentRegionId": "9ee44041-9858-4346-91d4-241725b52be9.2.4",
+                        "original": "Mercan · Turuncu · Üçgen",
+                        "text": "Mercan · Turuncu · Üçgen",
+                        "normalized": "mercan turuncu ucgen",
+                        "confidence": null,
+                        "rects": [
+                          {
+                            "x": 0.0925,
+                            "y": 0.5835874125874125,
+                            "width": 0.08336181250000002,
+                            "height": 0.040000000000000036
+                          },
+                          {
+                            "x": 0.36,
+                            "y": 0.5835874125874125,
+                            "width": 0.09171142000000004,
+                            "height": 0.040000000000000036
+                          },
+                          {
+                            "x": 0.69125,
+                            "y": 0.5835874125874125,
+                            "width": 0.07226562250000002,
+                            "height": 0.040000000000000036
+                          }
+                        ],
+                        "width": 800,
+                        "height": 500,
+                        "rotation": 0,
+                        "indexVersion": 1,
+                        "related": [
+                          "9ee44041-9858-4346-91d4-241725b52be9.2.4"
+                        ],
+                        "tags": [],
+                        "context": "Kesit · Halka rengi · İşaret"
+                      },
+                      {
+                        "evidenceId": "9ee44041-9858-4346-91d4-241725b52be9.2.7",
+                        "documentId": "9ee44041-9858-4346-91d4-241725b52be9",
+                        "versionHash": "1db5f2a370a9880de7dd6464db32f2dd89731abb6fc6ea830d121a8bdc722425",
+                        "pageNumber": 2,
+                        "regionType": "row",
+                        "parentRegionId": "9ee44041-9858-4346-91d4-241725b52be9.2.4",
+                        "original": "Yosun · Beyaz · Kare",
+                        "text": "Yosun · Beyaz · Kare",
+                        "normalized": "yosun beyaz kare",
+                        "confidence": null,
+                        "rects": [
+                          {
+                            "x": 0.0925,
+                            "y": 0.7075874125874125,
+                            "width": 0.07088622749999998,
+                            "height": 0.040000000000000036
+                          },
+                          {
+                            "x": 0.36,
+                            "y": 0.7075874125874125,
+                            "width": 0.06948242000000004,
+                            "height": 0.040000000000000036
+                          },
+                          {
+                            "x": 0.69125,
+                            "y": 0.7075874125874125,
+                            "width": 0.052807614999999974,
+                            "height": 0.040000000000000036
+                          }
+                        ],
+                        "width": 800,
+                        "height": 500,
+                        "rotation": 0,
+                        "indexVersion": 1,
+                        "related": [
+                          "9ee44041-9858-4346-91d4-241725b52be9.2.4"
+                        ],
+                        "tags": [],
+                        "context": "Kesit · Halka rengi · İşaret"
+                      },
+                      {
+                        "evidenceId": "9ee44041-9858-4346-91d4-241725b52be9.2.8",
+                        "documentId": "9ee44041-9858-4346-91d4-241725b52be9",
+                        "versionHash": "1db5f2a370a9880de7dd6464db32f2dd89731abb6fc6ea830d121a8bdc722425",
+                        "pageNumber": 2,
+                        "regionType": "paragraph",
+                        "parentRegionId": "9ee44041-9858-4346-91d4-241725b52be9.2.3",
+                        "original": "Kurgu materyal • Tıbbi bilgi içermez",
+                        "text": "Kurgu materyal • Tıbbi bilgi içermez",
+                        "normalized": "kurgu materyal tibbi bilgi icermez",
+                        "confidence": null,
+                        "rects": [
+                          {
+                            "x": 0.06375,
+                            "y": 0.9265524475524476,
+                            "width": 0.2528393444999998,
+                            "height": 0.02400000000000002
+                          }
+                        ],
+                        "width": 800,
+                        "height": 500,
+                        "rotation": 0,
+                        "indexVersion": 1,
+                        "related": [],
+                        "tags": [],
+                        "context": ""
+                      }
+                    ]
+                  }
+                },
+                {
+                  "value": {
+                    "key": "9ee44041-9858-4346-91d4-241725b52be9.3",
+                    "documentId": "9ee44041-9858-4346-91d4-241725b52be9",
+                    "pageNumber": 3,
+                    "blocks": [
+                      {
+                        "evidenceId": "9ee44041-9858-4346-91d4-241725b52be9.3.0",
+                        "documentId": "9ee44041-9858-4346-91d4-241725b52be9",
+                        "versionHash": "1db5f2a370a9880de7dd6464db32f2dd89731abb6fc6ea830d121a8bdc722425",
+                        "pageNumber": 3,
+                        "regionType": "paragraph",
+                        "parentRegionId": null,
+                        "original": "MEDFÖY",
+                        "text": "MEDFÖY",
+                        "normalized": "medfoy",
+                        "confidence": null,
+                        "rects": [
+                          {
+                            "x": 0.06375,
+                            "y": 0.06855244755244755,
+                            "width": 0.06416748,
+                            "height": 0.023999999999999994
+                          }
+                        ],
+                        "width": 800,
+                        "height": 500,
+                        "rotation": 0,
+                        "indexVersion": 1,
+                        "related": [],
+                        "tags": [],
+                        "context": ""
+                      },
+                      {
+                        "evidenceId": "9ee44041-9858-4346-91d4-241725b52be9.3.1",
+                        "documentId": "9ee44041-9858-4346-91d4-241725b52be9",
+                        "versionHash": "1db5f2a370a9880de7dd6464db32f2dd89731abb6fc6ea830d121a8bdc722425",
+                        "pageNumber": 3,
+                        "regionType": "paragraph",
+                        "parentRegionId": null,
+                        "original": "/",
+                        "text": "/",
+                        "normalized": "",
+                        "confidence": null,
+                        "rects": [
+                          {
+                            "x": 0.1445874,
+                            "y": 0.06855244755244755,
+                            "width": 0.004167480000000001,
+                            "height": 0.023999999999999994
+                          }
+                        ],
+                        "width": 800,
+                        "height": 500,
+                        "rotation": 0,
+                        "indexVersion": 1,
+                        "related": [],
+                        "tags": [],
+                        "context": ""
+                      },
+                      {
+                        "evidenceId": "9ee44041-9858-4346-91d4-241725b52be9.3.2",
+                        "documentId": "9ee44041-9858-4346-91d4-241725b52be9",
+                        "versionHash": "1db5f2a370a9880de7dd6464db32f2dd89731abb6fc6ea830d121a8bdc722425",
+                        "pageNumber": 3,
+                        "regionType": "paragraph",
+                        "parentRegionId": null,
+                        "original": "SENTETİK ÇALIŞMA NOTU",
+                        "text": "SENTETİK ÇALIŞMA NOTU",
+                        "normalized": "sentetik calisma notu",
+                        "confidence": null,
+                        "rects": [
+                          {
+                            "x": 0.16542479999999998,
+                            "y": 0.06855244755244755,
+                            "width": 0.19333007699999993,
+                            "height": 0.023999999999999994
+                          }
+                        ],
+                        "width": 800,
+                        "height": 500,
+                        "rotation": 0,
+                        "indexVersion": 1,
+                        "related": [],
+                        "tags": [],
+                        "context": ""
+                      },
+                      {
+                        "evidenceId": "9ee44041-9858-4346-91d4-241725b52be9.3.3",
+                        "documentId": "9ee44041-9858-4346-91d4-241725b52be9",
+                        "versionHash": "1db5f2a370a9880de7dd6464db32f2dd89731abb6fc6ea830d121a8bdc722425",
+                        "pageNumber": 3,
+                        "regionType": "title",
+                        "parentRegionId": null,
+                        "original": "Atlas kesitinin yapısı",
+                        "text": "Atlas kesitinin yapısı",
+                        "normalized": "atlas kesitinin yapisi",
+                        "confidence": null,
+                        "rects": [
+                          {
+                            "x": 0.06375,
+                            "y": 0.14338111888111887,
+                            "width": 0.3709716525000001,
+                            "height": 0.06
+                          }
+                        ],
+                        "width": 800,
+                        "height": 500,
+                        "rotation": 0,
+                        "indexVersion": 1,
+                        "related": [
+                          "9ee44041-9858-4346-91d4-241725b52be9.3.4",
+                          "9ee44041-9858-4346-91d4-241725b52be9.3.5",
+                          "9ee44041-9858-4346-91d4-241725b52be9.3.6",
+                          "9ee44041-9858-4346-91d4-241725b52be9.3.7",
+                          "9ee44041-9858-4346-91d4-241725b52be9.3.8",
+                          "9ee44041-9858-4346-91d4-241725b52be9.3.9"
+                        ],
+                        "tags": [],
+                        "context": ""
+                      },
+                      {
+                        "evidenceId": "9ee44041-9858-4346-91d4-241725b52be9.3.4",
+                        "documentId": "9ee44041-9858-4346-91d4-241725b52be9",
+                        "versionHash": "1db5f2a370a9880de7dd6464db32f2dd89731abb6fc6ea830d121a8bdc722425",
+                        "pageNumber": 3,
+                        "regionType": "paragraph",
+                        "parentRegionId": "9ee44041-9858-4346-91d4-241725b52be9.3.3",
+                        "original": "Atlas kesitinde merkez halka petrol yeşilidir.",
+                        "text": "Atlas kesitinde merkez halka petrol yeşilidir.",
+                        "normalized": "atlas kesitinde merkez halka petrol yesilidir",
+                        "confidence": null,
+                        "rects": [
+                          {
+                            "x": 0.06625,
+                            "y": 0.3091048951048951,
+                            "width": 0.6302636339999997,
+                            "height": 0.04799999999999999
+                          }
+                        ],
+                        "width": 800,
+                        "height": 500,
+                        "rotation": 0,
+                        "indexVersion": 1,
+                        "related": [],
+                        "tags": [],
+                        "context": ""
+                      },
+                      {
+                        "evidenceId": "9ee44041-9858-4346-91d4-241725b52be9.3.5",
+                        "documentId": "9ee44041-9858-4346-91d4-241725b52be9",
+                        "versionHash": "1db5f2a370a9880de7dd6464db32f2dd89731abb6fc6ea830d121a8bdc722425",
+                        "pageNumber": 3,
+                        "regionType": "paragraph",
+                        "parentRegionId": "9ee44041-9858-4346-91d4-241725b52be9.3.3",
+                        "original": "Dış çeperde ince, kesintisiz bir çizgi izlenir.",
+                        "text": "Dış çeperde ince, kesintisiz bir çizgi izlenir.",
+                        "normalized": "dis ceperde ince kesintisiz bir cizgi izlenir",
+                        "confidence": null,
+                        "rects": [
+                          {
+                            "x": 0.06625,
+                            "y": 0.405208041958042,
+                            "width": 0.4500903183749999,
+                            "height": 0.03799999999999998
+                          }
+                        ],
+                        "width": 800,
+                        "height": 500,
+                        "rotation": 0,
+                        "indexVersion": 1,
+                        "related": [],
+                        "tags": [],
+                        "context": ""
+                      },
+                      {
+                        "evidenceId": "9ee44041-9858-4346-91d4-241725b52be9.3.6",
+                        "documentId": "9ee44041-9858-4346-91d4-241725b52be9",
+                        "versionHash": "1db5f2a370a9880de7dd6464db32f2dd89731abb6fc6ea830d121a8bdc722425",
+                        "pageNumber": 3,
+                        "regionType": "paragraph",
+                        "parentRegionId": "9ee44041-9858-4346-91d4-241725b52be9.3.3",
+                        "original": "Alan 1",
+                        "text": "Alan 1",
+                        "normalized": "alan 1",
+                        "confidence": null,
+                        "rects": [
+                          {
+                            "x": 0.1525,
+                            "y": 0.8576905594405595,
+                            "width": 0.0562683075,
+                            "height": 0.030000000000000027
+                          }
+                        ],
+                        "width": 800,
+                        "height": 500,
+                        "rotation": 0,
+                        "indexVersion": 1,
+                        "related": [],
+                        "tags": [],
+                        "context": ""
+                      },
+                      {
+                        "evidenceId": "9ee44041-9858-4346-91d4-241725b52be9.3.7",
+                        "documentId": "9ee44041-9858-4346-91d4-241725b52be9",
+                        "versionHash": "1db5f2a370a9880de7dd6464db32f2dd89731abb6fc6ea830d121a8bdc722425",
+                        "pageNumber": 3,
+                        "regionType": "paragraph",
+                        "parentRegionId": "9ee44041-9858-4346-91d4-241725b52be9.3.3",
+                        "original": "Alan 2",
+                        "text": "Alan 2",
+                        "normalized": "alan 2",
+                        "confidence": null,
+                        "rects": [
+                          {
+                            "x": 0.43375,
+                            "y": 0.8576905594405595,
+                            "width": 0.0562683075,
+                            "height": 0.030000000000000027
+                          }
+                        ],
+                        "width": 800,
+                        "height": 500,
+                        "rotation": 0,
+                        "indexVersion": 1,
+                        "related": [],
+                        "tags": [],
+                        "context": ""
+                      },
+                      {
+                        "evidenceId": "9ee44041-9858-4346-91d4-241725b52be9.3.8",
+                        "documentId": "9ee44041-9858-4346-91d4-241725b52be9",
+                        "versionHash": "1db5f2a370a9880de7dd6464db32f2dd89731abb6fc6ea830d121a8bdc722425",
+                        "pageNumber": 3,
+                        "regionType": "paragraph",
+                        "parentRegionId": "9ee44041-9858-4346-91d4-241725b52be9.3.3",
+                        "original": "Alan 3",
+                        "text": "Alan 3",
+                        "normalized": "alan 3",
+                        "confidence": null,
+                        "rects": [
+                          {
+                            "x": 0.715,
+                            "y": 0.8576905594405595,
+                            "width": 0.0562683075,
+                            "height": 0.030000000000000027
+                          }
+                        ],
+                        "width": 800,
+                        "height": 500,
+                        "rotation": 0,
+                        "indexVersion": 1,
+                        "related": [],
+                        "tags": [],
+                        "context": ""
+                      },
+                      {
+                        "evidenceId": "9ee44041-9858-4346-91d4-241725b52be9.3.9",
+                        "documentId": "9ee44041-9858-4346-91d4-241725b52be9",
+                        "versionHash": "1db5f2a370a9880de7dd6464db32f2dd89731abb6fc6ea830d121a8bdc722425",
+                        "pageNumber": 3,
+                        "regionType": "paragraph",
+                        "parentRegionId": "9ee44041-9858-4346-91d4-241725b52be9.3.3",
+                        "original": "Kurgu materyal • Tıbbi bilgi içermez",
+                        "text": "Kurgu materyal • Tıbbi bilgi içermez",
+                        "normalized": "kurgu materyal tibbi bilgi icermez",
+                        "confidence": null,
+                        "rects": [
+                          {
+                            "x": 0.06375,
+                            "y": 0.9265524475524476,
+                            "width": 0.2528393444999998,
+                            "height": 0.02400000000000002
+                          }
+                        ],
+                        "width": 800,
+                        "height": 500,
+                        "rotation": 0,
+                        "indexVersion": 1,
+                        "related": [],
+                        "tags": [],
+                        "context": ""
+                      }
+                    ]
+                  }
+                }
+              ],
+              "indexes": [
+                {
+                  "name": "documentId",
+                  "multiEntry": false,
+                  "unique": false,
+                  "keyPath": "documentId"
+                }
+              ],
+              "keyPath": "key"
+            },
+            {
+              "name": "parts",
+              "autoIncrement": false,
+              "records": [],
+              "indexes": [
+                {
+                  "name": "hash",
+                  "multiEntry": false,
+                  "unique": false,
+                  "keyPath": "hash"
+                }
+              ],
+              "keyPathArray": [
+                "hash",
+                "seq"
+              ]
+            },
+            {
+              "name": "prefs",
+              "autoIncrement": false,
+              "records": [],
+              "indexes": [],
+              "keyPath": "key"
+            },
+            {
+              "name": "saved",
+              "autoIncrement": false,
+              "records": [
+                {
+                  "value": {
+                    "id": "9c2fdb3f-dfeb-4da3-8a22-79c0b6194b89",
+                    "query": "Merkez halka petrol yeşilidir",
+                    "stem": "",
+                    "mode": 0,
+                    "created": 1797161831673,
+                    "scope": "",
+                    "source": "9ee44041-9858-4346-91d4-241725b52be9.3.4",
+                    "version": "1db5f2a370a9880de7dd6464db32f2dd89731abb6fc6ea830d121a8bdc722425",
+                    "page": 3,
+                    "documentId": "9ee44041-9858-4346-91d4-241725b52be9"
+                  }
+                }
+              ],
+              "indexes": [
+                {
+                  "name": "created",
+                  "multiEntry": false,
+                  "unique": false,
+                  "keyPath": "created"
+                }
+              ],
+              "keyPath": "id"
+            },
+            {
+              "name": "vectors",
+              "autoIncrement": false,
+              "records": [],
+              "indexes": [
+                {
+                  "name": "documentId",
+                  "multiEntry": false,
+                  "unique": false,
+                  "keyPath": "documentId"
+                }
+              ],
+              "keyPath": "id"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
