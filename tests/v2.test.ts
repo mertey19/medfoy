@@ -129,3 +129,25 @@ test('1850 sayfa, 360 dk, 30 mola, 20 gecikme, sabit çakışması', () => {
   assert.equal(schedule(p, tasks, 30 * 60000).conflict.length, 9)
   assert.throws(() => schedule({ ...p, budget: 29 }, tasks, 0))
 })
+
+test('Birebir eşleşmede son sözcük, değişen ifade olarak işaretlenmez', () => {
+  const text = 'Koruda beş mor yıldız görülür.'
+  const match = check(text, block(text))
+  assert.equal(match.effect, 'yes')
+  assert.equal(match.word, '')
+  const opposite = check('Koruda beş mor yıldız görülmez.', block(text))
+  assert.equal(opposite.word, 'görülmez')
+  assert.equal(opposite.replacement, 'görülür')
+})
+
+test('Sıralama sorusunda “ilkbahar” kelimesi “ilk” için kanıt sayılmaz', () => {
+  const q = exam()
+  q.stem = 'İlk hangisi görülür?'
+  for (const option of q.options) {
+    const [link] = option.links
+    link.quote = 'İlkbahar için ' + link.quote
+    assert.equal(againstStem(q, option), null)
+    link.quote = 'İlk örnek ' + link.quote
+    assert.equal(againstStem(q, option), link.effect === 'yes')
+  }
+})

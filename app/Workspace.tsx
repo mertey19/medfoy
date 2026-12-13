@@ -149,8 +149,8 @@ export function NoRecords({ saved, start }: { saved: boolean; start: () => void 
       <h2>{saved ? 'Henüz kaydedilmiş şık yok' : 'Arama geçmişin boş'}</h2>
       <p>
         {saved
-          ? 'Tekrar etmek istediğin şıkkı kaynak kesitinden kaydedebilirsin.'
-          : 'Arama yaptığında sonuçları buradan yeniden açabilirsin.'}
+          ? 'Bir şıkkı tekrar çalışmak için arama sonucunda “Yanlışlarıma ekle”ye dokun.'
+          : 'Daha önce aradığın şıklar ve ilgili sayfalar burada görünür.'}
       </p>
       <button className="outline" onClick={start}>
         <NotebookPen />

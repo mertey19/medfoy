@@ -82,7 +82,6 @@ export function check(text: string, block: Block): Evidence {
     b = words(block.text)
   if (normalize(text) === normalize(e.quote) && a.length >= 2) {
     e.effect = 'yes'
-    e.word = b.at(-1) ?? ''
     return e
   }
   if (a.length !== b.length || a.length < 3) return e

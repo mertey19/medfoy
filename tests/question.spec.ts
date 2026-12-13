@@ -25,6 +25,10 @@ test('İki sütun, üç şık, OCR düzeltme, kanıt, ret, harita, geri dönüş
   await btn(p, 'İncelemeyi aç').click()
   await expect(p.locator('.proof .citation')).toHaveCount(3)
   await expect(p.getByText(/Notlara göre C/)).toBeVisible()
+  await expect(p.locator('.proof').first().locator('p strong')).toHaveCount(0)
+  await expect(p.locator('.proof').last()).toContainText(
+    'Şıkta “görülmez”, notta “görülür” yazıyor.',
+  )
   await btn(p, 'Hangi durumda doğru olurdu?').click()
   await expect(p.locator('ins')).toHaveText('görülür')
   await p

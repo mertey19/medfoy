@@ -1,8 +1,6 @@
 import { test, expect } from '@playwright/test'
 import { btn, garden, raw } from './flows'
-test('Emin yanlış, karşılaştırma, pratik, yakalanan dakika ve yeniden planlama', async ({
-  page: p,
-}) => {
+test('Emin olunan yanlış yanıttan pratik sınava geçiş ve planı güncelleme', async ({ page: p }) => {
   await garden(p)
   await btn(p, 'Şık Otopsisi').click()
   await p.getByLabel('Soru metnini yapıştır').fill(raw)
@@ -14,7 +12,7 @@ test('Emin yanlış, karşılaştırma, pratik, yakalanan dakika ve yeniden plan
   await btn(p, 'Tekrar · Yanlışlarım').click()
   await btn(p, 'Karıştırma haritası').click()
   await expect(p.getByText('1/1 hata')).toBeVisible()
-  await btn(p, 'Emin olduğu halde yanlış · 1').click()
+  await btn(p, 'Emindim ama yanıldım · 1').click()
   await p.locator('.vList').first().click()
   await expect(p.locator('.pair .citation canvas')).toHaveCount(2)
   await p.getByLabel('İşaretlediğim kavram').fill('Halka')
