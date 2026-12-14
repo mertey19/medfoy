@@ -70,7 +70,10 @@ test('İlk açılışta çevrimdışı paket beklerken de aktarım arka plana de
   const { calls, packets, release } = await receive(page, 'reserve')
   const gate = Promise.withResolvers<void>()
   let held = false
-  await context.route('**/runtime/models/*.wasm', async (route) => {
+  // Hold a file from the first install batch. Waiting for the model files
+  // makes the test depend on the download speed of the entire offline shell.
+  await context.route('**/manifest.webmanifest', async (route) => {
+    if (!route.request().serviceWorker()) return route.continue()
     held = true
     await gate.promise
     await route.continue().catch(() => {})

@@ -1,5 +1,24 @@
 import { expect, test } from '@playwright/test'
 
+test('Küçük soru görselindeki üç satır, benzer başlığın önüne geçer', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto('/')
+  await page.locator('#files').setInputFiles('tmp/pdfs/columns.pdf')
+  await expect(page.getByText('2/2 sayfa hazır').first()).toBeVisible({ timeout: 45000 })
+  const field = page.getByLabel('Arama', { exact: true })
+  for (const query of [
+    'Sarı halkalı pusula çevresindeki turkuaz noktaların üzerinde menekşe desenleri görülür',
+    'sari halkali pusula menekse desenleri',
+  ]) {
+    await field.fill(query)
+    await field.press('Enter')
+    const crop = page.getByTestId('crop').first()
+    await expect(crop).toHaveAttribute('data-page', '2')
+    await expect(crop.locator('.highlight')).toHaveCount(3)
+    await expect(crop.locator('canvas')).toBeVisible()
+  }
+})
+
 test('Tekrarlanan şeklin değişen etiketi yalnızca kendi sayfasında bulunur', async ({ page }) => {
   await page.goto('/')
   await page.locator('#files').setInputFiles('tmp/pdfs/labels.pdf')

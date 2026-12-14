@@ -3,6 +3,7 @@ import { extract, raster, type Span } from './pdf'
 import { box } from './geometry'
 import { all, type Box } from './types'
 import { isolateLabels, maskNativeText } from './scan-labels'
+import { printColumns } from './scan-print'
 import { imageRegions, patches, reduceTexture } from './ocr'
 import {
   groupFrames,
@@ -47,12 +48,16 @@ export function renderedImages(points: ArrayLike<number> | null) {
 async function encodeFrame(
   c: HTMLCanvasElement,
   spans: Span[],
+  images: Box[],
   photographic: boolean,
   targetBytes: number,
 ) {
   const ctx = c.getContext('2d')!
   maskNativeText(c, spans)
   const data = ctx.getImageData(0, 0, c.width, c.height)
+  // Only coordinates are saved locally. Fine print is read from the
+  // original after sync, without uploading any additional frames.
+  const columns = images.length ? printColumns(data, images) : []
   if (photographic) isolateLabels(data)
   else reduceTexture(data)
   ctx.putImageData(data, 0, 0)
@@ -68,10 +73,9 @@ async function encodeFrame(
   // Spend unused space on later pages. Only recompress a dense image
   // when it would take more than its share of the remaining transfer.
   const full = await jpeg(0.91)
-  if (full.size <= targetBytes) return full
+  if (full.size <= targetBytes) return { file: full, columns }
   const medium = await jpeg(0.78)
-  if (medium.size <= targetBytes) return medium
-  return jpeg(0.65)
+  return { file: medium.size <= targetBytes ? medium : await jpeg(0.65), columns }
 }
 
 // Keep native text, source coordinates and the original PDF on this device.
@@ -98,6 +102,7 @@ export async function preparePages(
       const record = pdf.numPages <= maxFrames
       let images = record ? [] : await imageRegions(page)
       let frame: Blob | null = null
+      let columns: Box[] | undefined
       if (record || images.length || !layout.spans.length) {
         if (imagesSeen >= maxFrames) throw new LocalScanRequired()
         signal.throwIfAborted()
@@ -119,7 +124,9 @@ export async function preparePages(
             signal.throwIfAborted()
             const remaining = Math.min(pdf.numPages - num + 1, maxFrames - imagesSeen + 1)
             const targetBytes = Math.min(maxFrameBytes, (maxBodyBytes - total) / remaining)
-            frame = await encodeFrame(c, layout.spans, photographic, targetBytes)
+            const encoded = await encodeFrame(c, layout.spans, images, photographic, targetBytes)
+            frame = encoded.file
+            if (encoded.columns.length) columns = encoded.columns
             total += frame.size
             if (frame.size > maxFrameBytes || total > maxBodyBytes) throw new LocalScanRequired()
           }
@@ -128,7 +135,7 @@ export async function preparePages(
         }
       }
       frames.push(frame)
-      const entry = { ...layout, images, visual: frame !== null }
+      const entry = { ...layout, images, columns, visual: frame !== null }
       metadata += JSON.stringify(entry).length
       if (metadata > 8_000_000) throw new LocalScanRequired()
       layouts.push(entry)

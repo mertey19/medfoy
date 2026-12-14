@@ -4,24 +4,37 @@ import type { Block } from './types'
 export type Line = { block: Block; weights: number[] }
 export const strength = (weights: number[]) => weights.reduce((total, w) => total + w, 0)
 
+function textLine(block: Block) {
+  return (
+    block.regionType === 'paragraph' || (block.regionType === 'label' && !!block.parentRegionId)
+  )
+}
+
 function continues(a: Block, b: Block) {
   if (
-    a.regionType !== 'paragraph' ||
-    b.regionType !== 'paragraph' ||
+    !textLine(b) ||
+    a.regionType !== b.regionType ||
     a.parentRegionId !== b.parentRegionId ||
     /[.!?:;]$/.test(a.text.trim()) ||
-    /^[-•▪]/u.test(b.text.trim())
+    /^(?:[-•▪]|(?:[IVX]+|\d+)[.)]\s+|[A-E]\)\s*)/u.test(b.text.trim())
   )
     return false
   const first = a.rects[0],
     next = b.rects[0]
   if (!first || !next) return false
   const gap = next.y - first.y - first.height
+  const alignment = Math.min(0.04, Math.max(first.width, next.width) * 0.25)
+  // OCR boxes include only the ink. A line without descenders is shorter
+  // even when the baseline spacing is the same as the neighbouring lines.
+  const spacing =
+    a.regionType === 'label'
+      ? Math.min(0.022, 1.2 * Math.max(first.height, next.height))
+      : Math.min(0.028, first.height * 0.95)
   return (
     gap >= -first.height * 0.35 &&
-    gap <= Math.min(0.028, first.height * 0.95) &&
-    Math.abs(first.x - next.x) < 0.04 &&
-    Math.max(first.height, next.height) < 1.6 * Math.min(first.height, next.height)
+    gap <= spacing &&
+    Math.abs(first.x - next.x) < alignment &&
+    Math.max(first.height, next.height) < 1.8 * Math.min(first.height, next.height)
   )
 }
 
@@ -32,16 +45,25 @@ export function passage(lines: Line[], index: number) {
   let weights = start.weights
   let last = start.block
   const blocks = [last]
-  if (!weights.some(Boolean) || last.regionType !== 'paragraph') return { weights, blocks }
-  for (let i = index + 1; i < Math.min(index + 9, lines.length) && blocks.length < 3; i++) {
+  if (!weights.some(Boolean) || !textLine(last)) return { weights, blocks }
+  let bridge: Block | undefined
+  for (let i = index + 1; i < Math.min(index + 16, lines.length) && blocks.length < 3; i++) {
     const next = lines[i]
+    if (next.block.parentRegionId !== last.parentRegionId) continue
     if (!continues(last, next.block)) {
       const r = next.block.rects[0],
         prev = last.rects[0]
       if (r && prev && Math.abs(r.x - prev.x) < 0.04 && r.y > prev.y) break
       continue
     }
-    if (!next.weights.some((w, j) => w > 0 && !weights[j])) break
+    if (!next.weights.some((w, j) => w > 0 && !weights[j])) {
+      // A shortened query can skip the middle line of one printed option.
+      // Do not bridge an ungrouped paragraph or a new heading.
+      if (bridge || blocks.length !== 1 || !last.parentRegionId) break
+      last = bridge = next.block
+      continue
+    }
+    if (bridge) blocks.push(bridge)
     weights = weights.map((w, j) => Math.max(w, next.weights[j]))
     blocks.push(next.block)
     last = next.block

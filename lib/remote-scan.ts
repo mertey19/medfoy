@@ -39,6 +39,7 @@ const layout = z.object({
   rotation: z.union([z.literal(0), z.literal(90), z.literal(180), z.literal(270)]),
   spans: z.array(span).max(50000),
   images: z.array(rect).max(4096),
+  columns: z.array(rect).max(12).optional(),
 })
 const tokenFormat = z.string().regex(tokenPattern)
 const checksum = z.string().regex(/^[a-f0-9]{64}$/)

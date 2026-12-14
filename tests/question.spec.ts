@@ -10,7 +10,23 @@ async function save(p: Page, year: string) {
 }
 test('İki sütun, üç şık, OCR düzeltme, kanıt, ret, harita, geri dönüş', async ({ page: p }) => {
   await garden(p)
+  // Reproduce tapping as soon as the dialog opens on a slow phone.
+  await p.evaluate(() => {
+    const decode = window.createImageBitmap.bind(window)
+    const ready = new Promise<void>((resolve) =>
+      window.addEventListener('finish-decode', () => resolve(), { once: true }),
+    )
+    window.createImageBitmap = new Proxy(decode, {
+      async apply(target, receiver, args) {
+        window.createImageBitmap = decode
+        await ready
+        return Reflect.apply(target, receiver, args)
+      },
+    })
+  })
   await p.getByLabel('Soru fotoğrafı').setInputFiles('tmp/pdfs/exam.png')
+  await expect(btn(p, 'Tüm soruyu oku')).toBeDisabled()
+  await p.evaluate(() => window.dispatchEvent(new Event('finish-decode')))
   await btn(p, 'Tüm soruyu oku').click()
   await expect(p.getByLabel('C seçeneği', { exact: true })).toBeVisible({ timeout: 20000 })
   await expect(p.getByLabel('A seçeneği', { exact: true })).toHaveValue(/Bahçede/i)

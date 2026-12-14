@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import {
   BookOpen,
   ChevronDown,
@@ -298,6 +298,52 @@ export function NoteList({
     </div>
   )
 }
+function ScanPrint({ note }: { note: Note }) {
+  const job = useRef<AbortController | null>(null)
+  const [page, setPage] = useState(0)
+  const [status, setStatus] = useState('')
+  useEffect(() => () => job.current?.abort(), [])
+  async function start() {
+    if (job.current) return
+    const controller = new AbortController()
+    job.current = controller
+    setStatus('')
+    setPage(1)
+    try {
+      const { refreshPrint } = await import('@/lib/refresh-print')
+      const added = await refreshPrint(note, controller.signal, setPage)
+      setStatus(added ? added + ' satır eklendi. Aramayı tekrarla.' : 'Yeni satır bulunamadı.')
+    } catch (e) {
+      setStatus(
+        controller.signal.aborted ? 'Tarama durdu. Eklenen satırlar korundu.' : errorText(e),
+      )
+    } finally {
+      job.current = null
+      setPage(0)
+    }
+  }
+  return (
+    <>
+      <div className="row wrap">
+        <button className="outline" onClick={page ? () => job.current?.abort() : start}>
+          {page ? <Pause /> : <RefreshCw />}
+          {page ? 'Taramayı durdur' : 'Küçük yazıları tara'}
+        </button>
+        {page > 0 && (
+          <small>
+            {page}/{note.total} sayfa
+          </small>
+        )}
+      </div>
+      <small role="status">
+        {status ||
+          (page
+            ? 'Bu pencereyi açık tut. Kapatırsan tarama durur.'
+            : 'Görsellerdeki küçük metinleri cihazda yeniden okur. Düzeltmelerin korunur.')}
+      </small>
+    </>
+  )
+}
 function openingError(message: string) {
   if (/withResolvers|getOrInsert|Promise\.try|is not a function/i.test(message))
     return 'Tarayıcının PDF okuyucusu başlatılamadı. Sayfayı yenileyip cihazda tekrar dene. Sorun sürerse tarayıcıyı güncelle.'
@@ -395,6 +441,9 @@ export function Manage({
       </div>
       {note.store !== 'missing' && (
         <small>Yeni sürüm ayrı bir belge olur. Önceki kaynak bağlantıları korunur.</small>
+      )}
+      {note.store !== 'missing' && note.kind === 'pdf' && note.state === 'ready' && (
+        <ScanPrint note={note} />
       )}
       {error && <p role="alert">{error}</p>}
       {confirmDeletion ? (

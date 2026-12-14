@@ -8,6 +8,10 @@
 
 OCR bir satırı yanlış okuduğunda kaynak kesitindeki etiket simgesinden metni düzelt. **Bölgeler** menüsünden başka bir satıra geçebilirsin. Vurgunun konumunu ve özgün sayfayı okuyucuda kontrol et.
 
+Yeni PDF’lerde küçük yazı içeren görseller ayrı ayrı büyütülüp okunur. Bu işlem, çok sayıda sınav sorusu görseli bulunan notlarda ilk taramayı uzatabilir. Bulut taramasında küçük yazılar, sonucu aldığında cihazındaki asıl PDF’den okunur.
+
+Önceden yüklediğin bir notta görselin içindeki soruyu bulamıyorsan belgenin üç nokta menüsünden **Küçük yazıları tara** seçeneğine dokun. Pencereyi tarama bitene kadar açık tut, ardından aramayı tekrarla. Bu işlem belgeyi yeniden göndermez. Eklenen satırlar, kayıtlı kaynaklar ve elle yaptığın düzeltmeler korunur.
+
 ## Eksik veya farklı yazılan şıklar
 
 Kısaltma veya açık yazım kullanabilirsin. Örneğin **GİS**, **G.İ.S.** ve **gastrointestinal sistem** aynı terimle aranır. Uzun sözcüklerde küçük harf hataları ve bazı ekler de hesaba katılır. Arama cihazındaki mevcut dizini kullanır, notu yeniden yüklemen gerekmez.

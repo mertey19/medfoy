@@ -38,6 +38,7 @@ export function rank(pages: Scan[], input: SearchInput) {
   const notes = new Map(input.notes.map((n) => [n.id, n]))
   const phrase = normalize(input.query.replace(/^[A-Ea-e][.)-]\s*/, ''))
   const { picture, table, pair, query, place } = layoutHints(phrase)
+  const layoutWords = picture || table ? terms(phrase).filter((w) => !query.includes(w)) : []
   const pairs = quantities(phrase)
   const stem = terms(input.stem)
   const negated = negative.test(phrase)
@@ -46,7 +47,8 @@ export function rank(pages: Scan[], input: SearchInput) {
   const metaByNote = new Map<string, number>()
   const hits: Hit[] = []
   const match = matcher(query)
-  const textQuery = !picture && !table && !limits.length && !/\d/.test(phrase) && query.length >= 2
+  const textQuery = !limits.length && query.length >= 2
+  const allowPartial = textQuery && !picture && !table && !/\d/.test(phrase)
   for (const page of pages) {
     const note = notes.get(page.documentId)
     if (!note || note.exam) continue
@@ -78,7 +80,7 @@ export function rank(pages: Scan[], input: SearchInput) {
       const words = indexedTerms(text)
       return { block, text, words, weights: match(words) }
     })
-    const topics = textQuery ? topicScores(lines, query) : undefined
+    const topics = allowPartial ? topicScores(lines, query) : undefined
     for (const [index, line] of lines.entries()) {
       const b = line.block
       const isImage = b.regionType === 'picture',
@@ -141,6 +143,12 @@ export function rank(pages: Scan[], input: SearchInput) {
         viaStem * 1.6 +
         stemPage * 0.55
       if (exact) score += 6
+      // For equal term coverage, a single line is easier to verify.
+      if (multi) score -= 0.05 * (local.blocks.length - 1)
+      // An option may literally mention a figure. Rank its wording ahead
+      // of unrelated pictures which only have the requested arrangement.
+      if (main && !isImage && !place.length && layoutWords.length)
+        score += Math.min(4, strength(layoutWords, words) * 2)
       if (isRow && table) score += 3
       if (isImage && picture) score += 3 + (neighbors ? 3 : 0)
       // A short follow-up often repeats no subject. Keep its explicitly linked passage

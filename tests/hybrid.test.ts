@@ -78,11 +78,12 @@ test('JPEG boyutu, eksik başlık ve aşırı piksel alanı OCR öncesinde denet
 
 test('Görsel sonuçlar doğru sürümle birleşir, eksikler yerel okuyucuya bırakılır', async () => {
   const digest = 'f'.repeat(64)
+  const columns = [{ x: 0.1, y: 0.22, width: 0.21, height: 0.4 }]
   const local = {
     digest,
     layouts: [
       { ...layout, visual: false },
-      { ...layout, visual: true },
+      { ...layout, visual: true, columns },
       { ...layout, visual: true },
     ],
   }
@@ -92,6 +93,7 @@ test('Görsel sonuçlar doğru sürümle birleşir, eksikler yerel okuyucuya bı
   const pages = await readLayout(results([[], [...layout.spans, line], null]), 'original', 3, local)
   assert.deepEqual(pages[0]?.spans, layout.spans)
   assert.deepEqual(pages[1]?.spans, [...layout.spans, line])
+  assert.deepEqual(pages[1]?.columns, columns)
   assert.equal(pages[2], null)
   assert.equal(local.layouts[1].spans.length, 1)
   await assert.rejects(readLayout(results([[line], [], []]), 'original', 3, local))

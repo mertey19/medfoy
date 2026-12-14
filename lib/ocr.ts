@@ -4,6 +4,7 @@ import { all, type Box } from './types'
 import { bitmap, canvasOf, extract, raster, type Span } from './pdf'
 import { box, merge } from './geometry'
 import { isolateLabels, maskNativeText } from './scan-labels'
+import { printColumns } from './scan-print'
 import { normalize } from './terms'
 
 let engine: Promise<OCRWorker> | undefined
@@ -24,11 +25,13 @@ async function start() {
   await w.setParameters({ tessedit_pageseg_mode: PSM.SPARSE_TEXT, user_defined_dpi: '150' })
   return w
 }
-export function readText(c: HTMLCanvasElement, area: Box = all) {
+export function readText(c: HTMLCanvasElement, area: Box = all, column = false) {
   const task = tail.then(async () => {
     clearTimeout(timer)
     try {
       const w = await (engine ??= start())
+      const { PSM } = await import('tesseract.js')
+      await w.setParameters({ tessedit_pageseg_mode: column ? PSM.SINGLE_BLOCK : PSM.SPARSE_TEXT })
       const { data } = await w.recognize(c, {}, { blocks: true, text: true })
       const spans: Span[] = []
       for (const b of data.blocks ?? [])
@@ -230,34 +233,67 @@ async function readFigure(
 }
 
 export function mergeRecognizedText(native: Span[], recognized: Span[]) {
-  for (const s of recognized)
-    if (
-      !native.some(
-        (t) =>
-          Math.abs(t.r.y - s.r.y) < 0.035 &&
-          (normalize(t.text).includes(normalize(s.text)) || Math.abs(t.r.x - s.r.x) < 0.035),
+  for (const s of recognized) {
+    const a = s.r
+    const duplicate = native.some((t) => {
+      const b = t.r
+      const overlap = Math.min(a.y + a.height, b.y + b.height) - Math.max(a.y, b.y)
+      if (overlap < Math.max(a.height, b.height) * 0.45) return false
+      const shared = Math.min(a.x + a.width, b.x + b.width) - Math.max(a.x, b.x)
+      return (
+        shared > 0 && (shared >= a.width * 0.65 || normalize(t.text).includes(normalize(s.text)))
       )
-    )
-      native.push(s)
+    })
+    if (!duplicate) native.push(s)
+  }
+}
+
+// Read small print at its source resolution, one column at a time. The
+// preview is only for detection and for the remaining figures on the page.
+export async function readColumns(p: PDFPageProxy, areas: Box[], signal?: AbortSignal) {
+  const lines: Span[] = []
+  for (const area of areas) {
+    signal?.throwIfAborted()
+    const target = Math.min(850, Math.max(650, 3200 * area.width))
+    const crop = await raster(p, target, area, 0, 1_650_000, 'scan')
+    try {
+      const { spans } = await readText(crop, area, true)
+      lines.push(...spans)
+    } finally {
+      crop.width = 0
+    }
+  }
+  return lines
+}
+
+export function columnsInPreview(c: HTMLCanvasElement, images: Box[]) {
+  return printColumns(c.getContext('2d')!.getImageData(0, 0, c.width, c.height), images)
 }
 export async function scanPage(p: PDFPageProxy, labels: Map<string, Span[]>) {
   const m = await extract(p)
   let images = await imageRegions(p)
   if (images.length || !m.spans.length) {
     const large = images.some((r) => r.width * r.height > 0.78) || !images.length
-    // A collage with an existing text layer needs only one render and one
-    // OCR pass. Full-page scans and single figures keep their native detail.
+    // Photo collages share a preview. Only dense columns need a closer pass.
     const collage = !large && images.length > 2 && m.spans.length >= 5
     const areas = large || collage || images.length > 5 ? [all] : images
     for (const area of areas) {
       const c = await raster(p, area === all ? 1550 : 950, area, 0, 2_200_000, 'scan')
       try {
+        if (area === all && images.length) {
+          // Ignore overlaid PDF text before detecting columns. Otherwise a
+          // second copy of the line can split the original text fragments.
+          if (m.spans.length) maskNativeText(c, m.spans)
+          const lines = await readColumns(p, columnsInPreview(c, images))
+          if (lines.length) maskNativeText(c, lines)
+          mergeRecognizedText(m.spans, lines)
+        }
         const detected = large ? patches(c, m.spans) : []
         const spans = await readFigure(c, area, labels, collage ? m.spans : undefined)
         if (large)
           images = [
             ...images.filter((r) => r.width * r.height <= 0.78),
-            ...(spans.length ? patches(c, spans) : detected),
+            ...(spans.length ? patches(c, [...m.spans, ...spans]) : detected),
           ]
         mergeRecognizedText(m.spans, spans)
       } finally {

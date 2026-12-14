@@ -2,6 +2,7 @@ import { db, room, store, digest, original, discard } from './storage'
 import { type Note, type Place, type Scan, blank, errorText, pageKey } from './types'
 import { identify, openPdf } from './pdf'
 import { createAnalyzer } from './analyze'
+import { mergeRecognizedText, readColumns } from './ocr'
 import { regions } from './regions'
 import { submit, retrieve, releaseRemote } from './remote-scan'
 import { maxPdfBytes } from './scan-limits'
@@ -138,12 +139,27 @@ async function indexDocument({ note, only, prepare }: Job) {
     }
     const remote = !only && latest.kind === 'pdf' ? await retrieve(source, total) : undefined
     const layouts = remote?.pages
-    if (!pdf && latest.kind === 'pdf' && !layouts?.every(Boolean)) pdf = await openPdf(blob)
+    if (!pdf && latest.kind === 'pdf' && (!layouts || layouts.some((l) => !l || l.columns?.length)))
+      pdf = await openPdf(blob)
     const analyze = createAnalyzer(latest, pdf, blob)
     for (let page = only ?? 1; page <= (only ?? total); page++) {
       if (saved.has(pageKey(note.id, page))) continue
       try {
         const layout = layouts?.[page - 1]
+        if (layout?.columns?.length && pdf) {
+          const sourcePage = await pdf.getPage(page)
+          try {
+            const spans = layout.spans.filter((s) => s.confidence === undefined)
+            mergeRecognizedText(spans, await readColumns(sourcePage, layout.columns))
+            mergeRecognizedText(
+              spans,
+              layout.spans.filter((s) => s.confidence !== undefined),
+            )
+            layout.spans = spans
+          } finally {
+            sourcePage.cleanup()
+          }
+        }
         const scan = layout
           ? regions(latest, page, layout, layout.spans, layout.images)
           : await analyze(page)

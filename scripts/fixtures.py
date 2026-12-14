@@ -7,6 +7,7 @@ from reportlab.lib.colors import HexColor
 from reportlab.pdfbase import pdfmetrics
 from reportlab.pdfbase.ttfonts import TTFont
 from reportlab.pdfgen.canvas import Canvas
+from reportlab.lib.utils import ImageReader
 
 tmp = Path("tmp/pdfs")
 tmp.mkdir(parents=True, exist_ok=True)
@@ -116,6 +117,31 @@ def question():
     im.save(out / "Soru.png")
 
 
+def print_columns():
+    c = start(tmp / "columns.pdf")
+    write(c, 35, 45, "Sarı halkalı pusula", 22)
+    c.showPage()
+    font = ImageFont.truetype(str(regular), 29)
+    write(c, 35, 44, "Yıllara göre sorular", 18)
+    for i, name in enumerate(["Limon", "Akçaağaç", "Çınar", "Karanfil"]):
+        write(c, 27 + i * 194, 76, str(2020 + i), 13)
+        image = Image.new("RGB", (800, 1230), "white")
+        draw = ImageDraw.Draw(image)
+        for j in range(24):
+            text = f"{j + 1}. {name} bahçesinin krokisini inceleyin."
+            if i == 2 and 8 <= j <= 10:
+                text = [
+                    "Sarı halkalı pusula çevresindeki",
+                    "turkuaz noktaların üzerinde",
+                    "menekşe desenleri görülür.",
+                ][j - 8]
+            draw.text((15, 16 + j * 50), text, font=font, fill="black")
+        c.drawImage(ImageReader(image), 27 + i * 194, 125, 168, 258)
+    write(c, 27, 450, "Yanıt anahtarı", 12)
+    c.save()
+
+
 if __name__ == "__main__":
     sample()
     question()
+    print_columns()

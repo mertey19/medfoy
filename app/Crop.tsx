@@ -22,6 +22,8 @@ export function Crop({
   const [cropBox, setCropBox] = useState<Box>(all)
   const dragOrigin = useRef<{ x: number; y: number } | null>(null)
   const [isRecognizing, setIsRecognizing] = useState(false)
+  const [loaded, setLoaded] = useState<File | null>(null)
+  const busy = loaded !== file || isRecognizing
   const [error, setError] = useState('')
   const [questionStem, setQuestionStem] = useState('')
   useEffect(() => {
@@ -29,9 +31,13 @@ export function Crop({
     const container = imageContainer.current!
     bitmap(file, 1900)
       .then((canvas) => {
-        if (!gone) container.prepend(canvas)
+        if (gone) return
+        container.prepend(canvas)
+        setLoaded(file)
       })
-      .catch((e) => setError(errorText(e)))
+      .catch((e) => {
+        if (!gone) setError(errorText(e))
+      })
     return () => {
       gone = true
       container.querySelector('canvas')?.remove()
@@ -46,7 +52,8 @@ export function Crop({
   }
   async function readSelection(part: 'option' | 'stem' | 'all') {
     const canvas = imageContainer.current?.querySelector('canvas')
-    if (!canvas || cropBox.width < 0.01 || cropBox.height < 0.01) {
+    if (!canvas || busy) return
+    if (cropBox.width < 0.01 || cropBox.height < 0.01) {
       setError('Okunacak alanı genişlet.')
       return
     }
@@ -82,10 +89,12 @@ export function Crop({
   return (
     <Modal title="Sorudan alan seç" close={close}>
       <p>Okumak istediğin alanın çevresini çiz. Soru kökünü ekleyeceksen önce onu seç.</p>
+      {loaded !== file && !error && <small role="status">Görsel hazırlanıyor…</small>}
       <div
         className="cropper"
         ref={imageContainer}
         onPointerDown={(e) => {
+          if (busy) return
           e.currentTarget.setPointerCapture(e.pointerId)
           dragOrigin.current = point(e)
           setCropBox({ ...dragOrigin.current, width: 0, height: 0 })
@@ -121,18 +130,16 @@ export function Crop({
       )}
       {error && <p role="alert">{error}</p>}
       <div className="actions">
-        <button className="outline" disabled={isRecognizing} onClick={() => readSelection('all')}>
+        <button className="outline" disabled={busy} onClick={() => readSelection('all')}>
           Tüm soruyu oku
         </button>
-        <button onClick={() => setCropBox(all)}>Tümünü seç</button>
-        <button className="outline" disabled={isRecognizing} onClick={() => readSelection('stem')}>
+        <button disabled={busy} onClick={() => setCropBox(all)}>
+          Tümünü seç
+        </button>
+        <button className="outline" disabled={busy} onClick={() => readSelection('stem')}>
           Kökü oku
         </button>
-        <button
-          className="primary"
-          disabled={isRecognizing}
-          onClick={() => readSelection('option')}
-        >
+        <button className="primary" disabled={busy} onClick={() => readSelection('option')}>
           <CropIcon />
           {isRecognizing ? 'Okunuyor…' : 'Şıkkı oku'}
         </button>

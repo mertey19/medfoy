@@ -3,6 +3,9 @@ import { test } from 'node:test'
 import { rank } from '../lib/rank'
 import { normalize, negative } from '../lib/terms'
 import { searchTerms, similarity } from '../lib/search-terms'
+import { appendPrint } from '../lib/refresh-print'
+import { mergeRecognizedText } from '../lib/ocr'
+import { printColumns } from '../lib/scan-print'
 import { type Block, type Note, type Scan } from '../lib/types'
 
 const note = { id: 'atlas', hash: 'v1', name: 'Atlas' } as Note
@@ -139,4 +142,81 @@ test('Farklı sayfalar, kapsam dışı sürümler ve alakasız tek sözcük dest
   const c = pageWithText(3, 'Endoskopide', 'Psödomembranlar')
   c.blocks[0].versionHash = 'v0'
   assert.deepEqual(find('Alt GİS endoskopide çeşitli psödomembranların izlenmesi', a, b, c), [])
+})
+
+test('Aynı hizada sık satırlarda yalnızca çakışan kopya elenir', () => {
+  const text = 'Yazılı belge'
+  const line = (y: number, x = 0.2) => ({ text, r: { x, y, width: 0.11, height: 0.012 } })
+  const spans = [line(0.1)]
+  mergeRecognizedText(spans, [line(0.101), line(0.115), line(0.131), line(0.1, 0.7)])
+  assert.equal(spans.length, 4)
+})
+
+test('Küçük yazı taraması yalnızca satırlar içeren alanları seçer', () => {
+  const data = new Uint8ClampedArray(400 * 160 * 4).fill(255)
+  for (let y = 0; y < 160; y++)
+    for (let x = 0; x < 400; x++) {
+      const k = (y * 400 + x) * 4
+      if (x < 200 ? y % 12 < 5 && x % 8 < 3 : (x + y) % 3 === 1) data.fill(20, k, k + 3)
+    }
+  const left = { x: 0, y: 0, width: 0.5, height: 1 }
+  const image = { data, width: 400, height: 160 } as ImageData
+  assert.deepEqual(printColumns(image, [left, { ...left, x: 0.5 }]), [left])
+  assert.deepEqual(printColumns(image, Array(100).fill(left)).length <= 12, true)
+})
+
+test('Önceki kaynakları değiştirmeden eksik satırları ekler ve tek görseldeki üç satırı bulur', () => {
+  const page = picture(3, 0.3, 0.2)
+  const image = page.blocks[0]
+  image.rects = [{ x: 0.3, y: 0.2, width: 0.29, height: 0.6 }]
+  const r = { x: 0.31, y: 0.21, width: 0.2, height: 0.014 }
+  const old = {
+    ...image,
+    regionType: 'label' as const,
+    evidenceId: 'saved',
+    text: 'Kullanıcı düzeltmesi',
+    corrected: true,
+    rects: [r],
+  }
+  page.blocks.push(old)
+  const lines = [
+    'Eski metin',
+    'III. Yüksek çözünürlükte',
+    'küçük yazılı çizelge',
+    'satırlarını okuyun.',
+  ].map((text, i) => ({
+    text,
+    r: { ...r, y: r.y + i * 0.018 },
+    confidence: 90,
+  }))
+  assert.equal(appendPrint(page, lines), 3)
+  assert.equal(appendPrint(page, lines), 0)
+  assert.equal(page.blocks[1].text, 'Kullanıcı düzeltmesi')
+  assert.equal(page.blocks[1].evidenceId, 'saved')
+  assert.equal(page.blocks.length, 5)
+  const partial = find('yüksek çözünürlükte satırlarını okuyun', page)[0]
+  assert.equal(partial.block.rects.length, 3)
+  assert.equal(partial.match?.kind, 'lines')
+  page.blocks[3].text = 'IV. Başka madde'
+  assert.equal(find('yüksek çözünürlükte satırlarını okuyun', page)[0].block.rects.length, 1)
+})
+
+test('Bir cümledeki görsel sözcüğü, ilgisiz şekli eşleşmenin önüne taşımaz', () => {
+  const text = pageWithText(2, 'Bu görüntü zamanla kaybolur')
+  assert.equal(find('bu görüntü kaybolur', picture(1, 0.1, 0.2), text)[0].block.pageNumber, 2)
+})
+
+test('Konum belirtilince açıklama yerine o konumdaki görseli seçer', () => {
+  const page = picture(1, 0.08, 0.7)
+  const image = page.blocks[0]
+  image.context = 'Şekil A · Mercan'
+  page.blocks.push({
+    ...image,
+    evidenceId: 'caption',
+    context: '',
+    regionType: 'caption',
+    text: image.context,
+    normalized: normalize(image.context),
+  })
+  assert.equal(find('sol alt görsel Mercan', page)[0].block.regionType, 'picture')
 })
