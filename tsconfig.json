@@ -37,6 +37,7 @@
   ],
   "exclude": [
     "node_modules",
-    "tmp"
+    "tmp",
+    "supabase/functions/scan/index.ts"
   ]
 }

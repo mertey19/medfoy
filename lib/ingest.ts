@@ -2,6 +2,8 @@ import { db, room, store, digest, original, discard } from './storage'
 import { type Note, type Place, type Scan, blank, errorText, pageKey } from './types'
 import { identify, openPdf } from './pdf'
 import { createAnalyzer } from './analyze'
+import { regions } from './regions'
+import { submit, retrieve, releaseRemote } from './remote-scan'
 
 type Job = { note: Note; only?: number }
 const waiting: Job[] = []
@@ -15,7 +17,8 @@ async function exclusive<T>(key: string, run: () => Promise<T>): Promise<T> {
 
 export async function pause(id: string) {
   for (let i = waiting.length - 1; i >= 0; i--) if (waiting[i].note.id === id) waiting.splice(i, 1)
-  await db.notes.update(id, { state: 'paused' })
+  await db.notes.update(id, { state: 'paused', transfer: undefined })
+  await releaseRemote(id)
 }
 
 // PDF.js can reserve the whole file length even with range reads. A single
@@ -36,11 +39,12 @@ function drain() {
     active.set(id, job)
     void exclusive('index:' + id, () => indexDocument(job))
       .catch(async (err) => {
-        await db.notes
+        const changed = await db.notes
           .where('id')
           .equals(id)
           .and((n) => n.hash === job.note.hash && n.state === 'indexing')
-          .modify({ state: 'error', error: errorText(err) })
+          .modify({ state: 'error', error: errorText(err), transfer: undefined })
+        if (changed) await releaseRemote(id)
       })
       .finally(() => {
         active.delete(id)
@@ -86,7 +90,9 @@ async function indexDocument({ note, only }: Job) {
     const saved = new Set(await db.pages.where('documentId').equals(note.id).primaryKeys())
     const failures = { ...latest.failures }
     const batch: Scan[] = []
-    let ready = saved.size
+    // Only count pages actually present in this edition, including on resume.
+    let ready = 0
+    for (let page = 1; page <= total; page++) if (saved.has(pageKey(note.id, page))) ready++
     let lastWrite = performance.now()
     let blockCount = 0
 
@@ -114,10 +120,14 @@ async function indexDocument({ note, only }: Job) {
     }
 
     if (!(await flush(false))) return
+    const layouts = !only && pdf ? await retrieve(latest, total) : undefined
     for (let page = only ?? 1; page <= (only ?? total); page++) {
       if (saved.has(pageKey(note.id, page))) continue
       try {
-        const scan = await analyze(page)
+        const layout = layouts?.[page - 1]
+        const scan = layout
+          ? regions(latest, page, layout, layout.spans, layout.images)
+          : await analyze(page)
         batch.push(scan)
         blockCount += scan.blocks.length
         delete failures[page]
@@ -138,7 +148,16 @@ async function indexDocument({ note, only }: Job) {
         if (!(await flush(false))) return
       }
     }
-    await flush(true)
+    if ((await flush(true)) && layouts) {
+      await db.notes
+        .where('id')
+        .equals(note.id)
+        .and((n) => n.hash === note.hash && n.state === 'ready')
+        .modify({
+          transfer: layouts.every(Boolean) ? 'synced' : layouts.some(Boolean) ? 'mixed' : 'visual',
+        })
+      await releaseRemote(note.id)
+    }
   } finally {
     await pdf?.loadingTask.destroy()
   }
@@ -147,9 +166,12 @@ async function indexDocument({ note, only }: Job) {
 export async function addNote(
   file: File,
   place: Place = blank,
-  replace?: Note,
-  exam = false,
-  restoreId?: string,
+  {
+    replace,
+    exam = false,
+    restoreId,
+    background = false,
+  }: { replace?: Note; exam?: boolean; restoreId?: string; background?: boolean } = {},
 ) {
   // Preserve selection order for version comparisons even if the smaller file finishes first.
   const created = Math.max(Date.now(), lastCreated + 1)
@@ -184,7 +206,13 @@ export async function addNote(
           failures: {},
         }
     try {
-      await db.notes.put(n)
+      if (background && !same && !exam && !replace && !restoreId && n.kind === 'pdf') {
+        // Finish uploads independently of the memory-bounded local PDF reader queue.
+        await exclusive('index:' + n.id, async () => {
+          await db.notes.put({ ...n, transfer: 'upload' })
+          await submit(n, file)
+        })
+      } else await db.notes.put(n)
     } catch (err) {
       if (!(await db.notes.where('hash').equals(hash).count())) await discard(n)
       throw err

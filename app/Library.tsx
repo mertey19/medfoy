@@ -168,6 +168,24 @@ export function Progress({ note }: { note: Note }) {
     </small>
   )
 }
+function Delivery({ note }: { note: Note }) {
+  if (note.store === 'missing' || note.kind !== 'pdf') return null
+  if (note.transfer === 'upload') return <> · Buluta aktarılıyor</>
+  if (note.transfer === 'accepted') return <> · Bulutta taranıyor</>
+  if (note.transfer === 'quota')
+    return (
+      <> · Kota sınırı · {note.state === 'ready' ? 'Cihazda tamamlandı' : 'Cihazda devam ediyor'}</>
+    )
+  if (note.transfer === 'large') return <> · 32 MB üzeri, cihazda</>
+  if (note.transfer === 'unavailable') return <> · Bulut işlemi tamamlanamadı · Cihazda</>
+  if (note.transfer === 'syncing' && note.state === 'indexing') return <> · Cihazda tamamlanıyor</>
+  if (note.transfer === 'mixed') return <> · Metin bulutta, görseller cihazda tarandı</>
+  if (note.transfer === 'visual') return <> · Görseller cihazda tarandı</>
+  if (note.transfer === 'synced') return <> · Bulutta tarandı, PDF cihazda</>
+  if (note.total > 0 && note.ready === note.total && note.state === 'ready')
+    return <> · PDF’nin tamamı cihazda</>
+  return null
+}
 export function NoteList({
   notes,
   manage,
@@ -187,6 +205,7 @@ export function NoteList({
               <strong className="ellipsis">{note.name}</strong>
               <small>
                 {size(note.size)} · <Progress note={note} />
+                <Delivery note={note} />
               </small>
               {note.total > note.ready && note.store !== 'missing' && (
                 <progress

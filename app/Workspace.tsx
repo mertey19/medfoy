@@ -100,11 +100,13 @@ export function Navigation({
 
 export function StartLibrary({
   attach,
+  background,
   demo,
   settings,
   busy,
 }: {
   attach: () => void
+  background?: () => void
   demo: () => void
   settings: () => void
   busy: boolean
@@ -136,8 +138,16 @@ export function StartLibrary({
       <div className="privacy">
         <ShieldCheck />
         <span>
-          Notların bu tarayıcıda saklanır.{' '}
-          <button onClick={settings}>Yedekleme ayarları</button>
+          Notların bu tarayıcıda saklanır. <button onClick={settings}>Yedekleme ayarları</button>
+          {background && (
+            <>
+              {' '}
+              ·{' '}
+              <button onClick={background} disabled={busy}>
+                Bulutta tara
+              </button>
+            </>
+          )}
         </span>
       </div>
     </>

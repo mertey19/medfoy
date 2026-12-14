@@ -44,7 +44,9 @@ PDF, PNG ve JPEG dosyalarını tarayıcına eklersin. Metin arama ve görsellerd
 
 Birden fazla dosya seçtiğinde kayıt bitene kadar sekmeyi açık tut. Tarama sırasında başka sekmeye geçebilir, hazır sayfalarda arama yapabilir veya tek bir belgeyi duraklatabilirsin. İlerlemeyi **Kütüphane** bölümünde her belge için ayrı ayrı görebilirsin.
 
-Tarayıcı kapanırsa ya da cihaz uykuya geçerse tarama kesilebilir. MedFöy’ü aynı tarayıcı profilinde yeniden açtığında kaydedilmiş belgelerin eksik sayfaları otomatik işlenir. Kendin duraklattığın belgeler için **Devam et** düğmesini kullan.
+Cihazda tarama sırasında tarayıcı kapanırsa ya da cihaz uykuya geçerse işlem kesilebilir. MedFöy’ü aynı tarayıcı profilinde yeniden açtığında kaydedilmiş belgelerin eksik sayfaları otomatik işlenir. Kendin duraklattığın belgeler için **Devam et** düğmesini kullan.
+
+Canlı sitede **Arka planda PDF tara** seçeneğiyle en fazla 32 MB boyutundaki PDF’lerin metnini Supabase’de işletebilirsin. Bu seçim her seferinde sana ait. Aktarım onaylandıktan sonra sekmeyi kapatabilirsin. Şifreli sonucu almak ve görselleri cihazda işlemek için 6 saat içinde aynı tarayıcıya dön. [Kota ve gizlilik ayrıntılarını oku](docs/kullanim.md#arka-planda-pdf-tarama).
 
 Varsayılan arayüzde [sınıf paylaşımı](docs/kullanim.md#sınıf-paylaşımı) ve [Claude açıklamaları](docs/kullanim.md#claude-ile-açıklama) kapalıdır. Kendi sunucunda her birini ayrı ayrı açabilirsin.
 

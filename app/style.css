@@ -321,6 +321,17 @@ input[type='radio'] {
   color: #0f3b34;
   box-shadow: 0 3px 8px #001c1812;
 }
+.sidebar .cloudAction {
+  color: inherit;
+  padding: 8px;
+  font-size: 13px;
+  width: 100%;
+  gap: 7px;
+}
+.sidebar .cloudAction svg.lucide {
+  width: 16px;
+  height: 16px;
+}
 .sidebar .add:enabled:hover {
   background: #a2f2db;
 }

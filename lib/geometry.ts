@@ -1,13 +1,6 @@
 import { all, type Box } from './types'
-export const clamp = (n: number, max = 1) => Math.min(max, Math.max(0, n))
-export function box(x: number, y: number, w: number, h: number): Box {
-  return {
-    x: clamp(x),
-    y: clamp(y),
-    width: clamp(x + w) - clamp(x),
-    height: clamp(y + h) - clamp(y),
-  }
-}
+import { box, clamp } from '../supabase/functions/scan/coordinates'
+export { box, clamp, textBox } from '../supabase/functions/scan/coordinates'
 export function merge(rects: Box[]): Box {
   if (!rects.length) return all
   const x = Math.min(...rects.map((r) => r.x)),
@@ -60,32 +53,4 @@ export function relative(r: Box, c: Box): Box {
     width: r.width / c.width,
     height: r.height / c.height,
   }
-}
-// Text items are expressed at their baseline. The viewport already includes CropBox and intrinsic rotation.
-export function textBox(
-  m: number[],
-  width: number,
-  height: number,
-  ascent: number,
-  pw: number,
-  ph: number,
-) {
-  const [a, b, , , e, f] = m,
-    len = Math.hypot(a, b) || 1,
-    ux = a / len,
-    uy = b / len
-  const points = [0, width].flatMap((d) =>
-    [-ascent * height, (1 - ascent) * height].map((h) => [
-      e + d * ux - h * uy,
-      f + d * uy + h * ux,
-    ]),
-  )
-  const xs = points.map((p) => p[0] / pw),
-    ys = points.map((p) => p[1] / ph)
-  return box(
-    Math.min(...xs),
-    Math.min(...ys),
-    Math.max(...xs) - Math.min(...xs),
-    Math.max(...ys) - Math.min(...ys),
-  )
 }

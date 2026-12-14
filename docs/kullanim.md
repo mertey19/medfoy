@@ -8,6 +8,17 @@
 
 OCR bir satırı yanlış okuduğunda kaynak kesitindeki etiket simgesinden metni düzelt. **Bölgeler** menüsünden başka bir satıra geçebilirsin. Vurgunun konumunu ve özgün sayfayı okuyucuda kontrol et.
 
+## Arka planda PDF tarama
+
+**Ders notu ekle**, sürükle bırak, görseller, örnek notlar, sınavlar ve yedekten geri yükleme cihazda çalışır. **10/10 sayfa hazır** ifadesi PDF’nin kendi sayfa sayısını gösterir. Dosya boyutu sayfa sayısını belirlemez. Çok sayfalı belgelerde ayrı bir sayfa kesme sınırı yoktur.
+
+1. Yeni bir PDF için **Arka planda PDF tara** veya **Bulutta tara** seçeneğine dokun. Özel belgeleri ve hasta bilgilerini gönderme.
+2. **PDF seç ve gönder** düğmesiyle dosyaları seç. Her dosya önce cihazına kaydedilir. Sunucuya yer ayırmak için yalnızca boyut bildirilir. Yer ayrılırsa dosya içeriği Supabase’e gider. Kütüphanedeki isim ve klasör alanları isteğe eklenmez. PDF kendi içinde de kişisel bilgi içerebilir.
+3. Aktarım boyunca sekmeyi açık tut. **Bulutta taranıyor** durumuna geçince metin taraması sekme kapalıyken de sürebilir. Görsel içeren sayfalarda taramayı cihaz tamamlar.
+4. Aynı tarayıcıya 6 saat içinde dön. Sonuç dosya özeti ve sayfa sayısıyla doğrulanır. Süre dolarsa, bağlantı kesilirse veya sonuç eksikse özgün dosya üzerinden yerel tarama yapılır. Yeni bir yükleme başlatılmaz.
+
+32 MB üzeri PDF’ler, kapasiteye sığmayan işler ve kota kontrolü yapılamayan belgeler otomatik olarak cihazda işlenir. Tarayıcı kapalıyken cihazda kalan işler bekler. Bulut işlemi duraklatıldığında sonuç iptal edilir, **Devam et** cihazda çalışır.
+
 ## Çalışma kayıtları
 
 - **Şık Otopsisi** her seçenek için kaynak arar. Kaynaklar ile cevap anahtarı çelişirse puanlama durur. Eşleşmeyi reddedebilir veya başka bir kesit bağlayabilirsin.

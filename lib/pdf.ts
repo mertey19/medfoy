@@ -1,6 +1,6 @@
 import type { PDFDocumentProxy, PDFPageProxy } from 'pdfjs-dist'
 import { all, type Note, type Box } from './types'
-import { textBox } from './geometry'
+import { positionText } from '../supabase/functions/scan/coordinates'
 import { original } from './storage'
 export type Span = { text: string; r: Box; confidence?: number }
 const pixels = 22_000_000
@@ -61,12 +61,15 @@ export async function extract(page: PDFPageProxy) {
   for (const item of items) {
     if (!('str' in item) || !item.str.trim()) continue
     const m = Util.transform(vp.transform, item.transform)
-    const h = (item.height || Math.hypot(m[2], m[3])) * page.userUnit
-    const style = styles[item.fontName]
-    const ascent = style?.ascent ?? 0.82
-    // Fit both ascenders and descenders into the one-em item box.
-    const baseline = ascent / Math.max(1, ascent - (style?.descent ?? 0))
-    const r = textBox(m, item.width * page.userUnit, h, baseline, vp.width, vp.height)
+    const r = positionText(
+      m,
+      item.width,
+      item.height,
+      page.userUnit,
+      styles[item.fontName],
+      vp.width,
+      vp.height,
+    )
     if (r.width > 0 && r.height > 0) spans.push({ r, text: item.str })
   }
   return { width: vp.width, height: vp.height, rotation: vp.rotation, spans }

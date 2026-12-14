@@ -215,7 +215,7 @@ export function Archive({ screen }: { screen: Screen }) {
   async function importExam(file: File) {
     setIsImporting(true)
     try {
-      const exam = await addNote(file, blank, undefined, true)
+      const exam = await addNote(file, blank, { exam: true })
       setExamId(exam.id)
     } catch (e) {
       notify(problem(e))
@@ -636,7 +636,7 @@ function QuestionForm({
         const existingNote = await db.notes.where('hash').equals(hash).first()
         if (existingNote && !existingNote.exam)
           throw Error('Aynı görsel ders notu olarak kayıtlı. Soru kendi kanıtı olamaz.')
-        const examImage = existingNote ?? (await addNote(screen.capture, blank, undefined, true))
+        const examImage = existingNote ?? (await addNote(screen.capture, blank, { exam: true }))
         result.origin = pageRef(examImage, 1, [all])
         result.figure = result.origin
       }

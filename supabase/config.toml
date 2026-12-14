@@ -1,0 +1,3 @@
+[functions.scan]
+# Each job uses a random per-upload capability instead of a user session.
+verify_jwt = false

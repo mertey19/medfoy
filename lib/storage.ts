@@ -76,6 +76,8 @@ export async function store(file: Blob, hash: string): Promise<Note['store']> {
           // Hand the Blob to OPFS directly instead of crossing into JS for each stream chunk.
           await output.write(file)
           await output.close()
+          if ((await handle.getFile()).size !== file.size)
+            throw Error('Dosya eksik kaydedildi. Boş alanı kontrol edip tekrar deneyin.')
         } catch (err) {
           await output.abort().catch(() => {})
           throw err
@@ -99,7 +101,10 @@ export async function store(file: Blob, hash: string): Promise<Note['store']> {
   }
 }
 export async function original(n: Pick<Note, 'hash' | 'size' | 'store'>) {
-  if (n.store === 'opfs') return (await (await directory()).getFileHandle(n.hash)).getFile()
+  if (n.store === 'opfs') {
+    const file = await (await (await directory()).getFileHandle(n.hash)).getFile()
+    if (file.size === n.size) return file
+  }
   if (n.store === 'chunks') {
     const data = await db.parts.where('hash').equals(n.hash).sortBy('seq')
     const blob = new Blob(data.map((d) => d.data))
@@ -115,7 +120,12 @@ export async function discard(n: Pick<Note, 'hash' | 'store'>) {
   if (n.store === 'chunks') await db.parts.where('hash').equals(n.hash).delete()
 }
 export async function forget(n: Note) {
+  if (n.transfer) {
+    const { releaseRemote } = await import('./remote-scan')
+    await releaseRemote(n.id)
+  }
   await db.transaction('rw', [db.notes, db.pages, db.vectors, db.jobs], async () => {
+    await db.jobs.delete('scan:' + n.id)
     await db.jobs
       .where('id')
       .startsWith('pixels:' + n.id + ':')

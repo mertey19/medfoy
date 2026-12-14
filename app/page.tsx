@@ -12,6 +12,7 @@ import {
   ChevronRight,
   CircleHelp,
   CloudOff,
+  CloudUpload,
   FileSearch,
   FileText,
   FolderOpen,
@@ -31,7 +32,7 @@ import {
   Layers,
 } from 'lucide-react'
 import { db } from '@/lib/storage'
-import { classroomEnabled, claudeEnabled } from '@/lib/features'
+import { classroomEnabled, claudeEnabled, supportsScan } from '@/lib/features'
 import { addNote, resume } from '@/lib/ingest'
 import { search } from '@/lib/search'
 import { boosts } from '@/lib/models'
@@ -145,7 +146,9 @@ export default function Home() {
   const [customNoteIds, setCustomNoteIds] = useState<string[]>([])
   const [view, setView] = useState<View>('work')
   const [isDraggingFiles, setIsDraggingFiles] = useState(false)
-  const [dialog, setDialog] = useState<'help' | 'settings' | 'scope' | 'group' | null>(null)
+  const [dialog, setDialog] = useState<'help' | 'settings' | 'scope' | 'group' | 'scan' | null>(
+    null,
+  )
   const [readerTarget, setReaderTarget] = useState<ReaderTarget>()
   const [reviewItem, setReviewItem] = useState<Study>()
   const [reviewAnswer, setReviewAnswer] = useState('')
@@ -161,6 +164,7 @@ export default function Home() {
   const [priorEvidenceIds, setPriorEvidenceIds] = useState<string[]>([])
   const searchInput = useRef<HTMLTextAreaElement>(null)
   const noteFileInput = useRef<HTMLInputElement>(null)
+  const remoteFiles = useRef<HTMLInputElement>(null)
   const questionImageInput = useRef<HTMLInputElement>(null)
   const mainContent = useRef<HTMLElement>(null)
   const noteToReplace = useRef<Note | undefined>(undefined)
@@ -189,6 +193,9 @@ export default function Home() {
       : (searchScopes.get(scopeKey)?.name ?? 'Tüm kütüphane')
   const isLibraryEmpty = libraryRecords && notes.length === 0
   const indexingCount = notes.filter((note) => note.state === 'indexing').length
+  const scanAvailable = libraryRecords !== undefined && supportsScan()
+  const uploading = notes.some((n) => n.state === 'indexing' && n.transfer === 'upload')
+  const accepted = notes.filter((n) => n.state === 'indexing' && n.transfer === 'accepted').length
   const hasIncompleteNotes = scopedNotes.some((note) => !note.total || note.ready < note.total)
   const viewTitle = viewTitles[view]
   const records = view === 'saved' ? savedStudies : searchHistory
@@ -359,9 +366,9 @@ export default function Home() {
       window.removeEventListener('keydown', handleKeyDown)
     }
   }, [])
-  async function importFiles(files: File[], isSampleLibrary = false) {
+  async function importFiles(files: File[], isSampleLibrary = false, background = false) {
     if (!files.length) return
-    const previousVersion = noteToReplace.current
+    const previousVersion = background ? undefined : noteToReplace.current
     noteToReplace.current = undefined
     if (previousVersion && files.length > 1) {
       setNotice('Sürüm için tek dosya seç.')
@@ -397,7 +404,7 @@ export default function Home() {
     async function saveFiles() {
       for (const file of remaining) {
         try {
-          const addedNote = await addNote(file, place, previousVersion)
+          const addedNote = await addNote(file, place, { replace: previousVersion, background })
           if (scopeKey === 'custom') setCustomNoteIds((old) => [...old, addedNote.id])
         } catch (e) {
           errors.push(file.name + ' · ' + errorText(e))
@@ -596,6 +603,7 @@ export default function Home() {
       demo={loadSampleLibrary}
       busy={isImporting}
       settings={() => setDialog('settings')}
+      background={scanAvailable ? () => setDialog('scan') : undefined}
     />
   )
   const importStatus = (isImporting || indexingCount > 0) && (
@@ -605,14 +613,28 @@ export default function Home() {
         <strong>
           {loadingSamples
             ? 'Örnek notlar açılıyor…'
-            : pendingImports
-              ? pendingImports + ' dosya bu cihaza kaydediliyor'
-              : indexingCount + ' belge taranıyor'}
+            : uploading
+              ? 'PDF’ler buluta aktarılıyor'
+              : pendingImports
+                ? pendingImports + ' dosya bu cihaza kaydediliyor'
+                : accepted
+                  ? accepted +
+                    ' PDF bulutta taranıyor' +
+                    (indexingCount > accepted
+                      ? ' · ' + (indexingCount - accepted) + ' belge cihazda'
+                      : '')
+                  : indexingCount + ' belge taranıyor'}
         </strong>
         <small>
-          {isImporting
-            ? 'Kayıt bitene kadar bu sekmeyi açık tut.'
-            : 'Sekmeyi değiştirebilirsin. Tarayıcı taramayı duraklatırsa döndüğünde devam eder.'}
+          {uploading
+            ? 'Aktarım bitene kadar bu sekmeyi açık tut.'
+            : isImporting
+              ? 'Kayıt bitene kadar bu sekmeyi açık tut.'
+              : accepted === indexingCount
+                ? 'Ekranı kilitleyebilirsin. Sonucu almak ve görselleri taramak için 6 saat içinde geri dön.'
+                : accepted
+                  ? 'Buluttaki tarama sekme kapalıyken de sürer. Cihazdaki tarama geri döndüğünde devam eder.'
+                  : 'Sekmeyi değiştirebilirsin. Tarayıcı taramayı duraklatırsa döndüğünde devam eder.'}
         </small>
       </div>
     </div>
@@ -691,6 +713,20 @@ export default function Home() {
               <Plus />
               Ders notu ekle
             </button>
+            {scanAvailable && (
+              <button
+                type="button"
+                className="cloudAction"
+                disabled={isImporting}
+                onClick={() => {
+                  closeMenu()
+                  setDialog('scan')
+                }}
+              >
+                <CloudUpload />
+                Arka planda PDF tara
+              </button>
+            )}
             <Navigation {...navigation} />
             <div className="row between sideTitle">
               Notlarım
@@ -1458,6 +1494,55 @@ export default function Home() {
                 Örnek kütüphaneyi dene
               </button>
             )}
+          </Modal>
+        )}
+        {scanAvailable && (
+          <input
+            id="background-pdfs"
+            ref={remoteFiles}
+            type="file"
+            multiple
+            hidden
+            accept=".pdf,application/pdf"
+            onChange={(e) => {
+              const files = Array.from(e.currentTarget.files ?? [])
+              e.currentTarget.value = ''
+              if (!files.length) return
+              setDialog(null)
+              void importFiles(files, false, true)
+            }}
+          />
+        )}
+        {dialog === 'scan' && scanAvailable && (
+          <Modal title="Arka planda PDF tara" close={() => setDialog(null)}>
+            <p>
+              Seçtiğin PDF’lerin bir kopyası metin taraması için Supabase’e gönderilir. Aktarım
+              bittiğinde ekranı kilitleyebilir veya tarayıcıyı kapatabilirsin.
+            </p>
+            <p>
+              PDF sunucuda saklanmaz. Şifreli sonucu almak için 6 saat içinde bu tarayıcıya dön.
+              Görsel sayfalar ve yarım kalan taramalar cihazında tamamlanır.
+            </p>
+            <small>
+              32 MB üzerindeki PDF’ler ve ücretsiz kotaya sığmayan dosyalar cihazda işlenir. Hasta
+              bilgisi, kişisel veri veya gizli belge gönderme.
+            </small>
+            <div className="row wrap">
+              <button className="primary" onClick={() => remoteFiles.current?.click()}>
+                <CloudUpload />
+                PDF seç ve gönder
+              </button>
+              <button
+                className="outline"
+                onClick={() => {
+                  setDialog(null)
+                  pickNotes()
+                }}
+              >
+                <HardDrive />
+                Yalnızca cihazda tara
+              </button>
+            </div>
           </Modal>
         )}
         {dialog === 'settings' && (

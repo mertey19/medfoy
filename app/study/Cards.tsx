@@ -31,7 +31,7 @@ export function Cards({ screen }: { screen: Screen }) {
     try {
       if ((await digest(file)) !== source.hash)
         throw Error('Sürüm farklı. Bu dosya eski bağlantıyı açamaz.')
-      await addNote(file, undefined, undefined, false, source.doc)
+      await addNote(file, undefined, { restoreId: source.doc })
       notify('Aynı sürüm yeniden bağlandı.')
     } catch (e) {
       notify(problem(e))

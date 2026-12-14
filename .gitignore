@@ -19,6 +19,8 @@ delivery/
 *.mfy
 !tests/v1.mfy
 .ruff_cache/
+supabase/.temp/
+supabase/.branches/
 AGENTS.md
 /reports/*
 !/reports/tasarim/
