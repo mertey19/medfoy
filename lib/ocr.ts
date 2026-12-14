@@ -169,11 +169,8 @@ export async function scanImage(blob: Blob) {
   }
 }
 // Suppress dense texture only on the disposable OCR input. Leave high-contrast labels intact.
-function reduceTexture(c: HTMLCanvasElement) {
-  const ctx = c.getContext('2d')!,
-    { width: w, height: h } = c
-  const image = ctx.getImageData(0, 0, w, h),
-    d = image.data
+function reduceTexture(image: ImageData) {
+  const { width: w, height: h, data: d } = image
   for (let y = 0; y < h; y += 32)
     for (let x = 0; x < w; x += 32) {
       let changes = 0,
@@ -192,20 +189,49 @@ function reduceTexture(c: HTMLCanvasElement) {
           d.fill(255, (j * w + x) * 4, (j * w + Math.min(x + 32, w)) * 4)
       }
     }
-  ctx.putImageData(image, 0, 0)
 }
-export async function scanPage(p: PDFPageProxy) {
+
+async function readFigure(c: HTMLCanvasElement, area: Box, labels: Map<string, Span[]>) {
+  const ctx = c.getContext('2d')!
+  const image = ctx.getImageData(0, 0, c.width, c.height)
+  // Lectures often repeat a logo or a labelled figure. Match the rendered pixels
+  // including overlaid text, and the exact crop since spans use page coordinates.
+  let key: string | undefined
+  if (area !== all && crypto.subtle) {
+    const hash = await crypto.subtle.digest('SHA-256', image.data)
+    key = [
+      area.x,
+      area.y,
+      area.width,
+      area.height,
+      c.width,
+      c.height,
+      ...new Uint32Array(hash),
+    ].join('/')
+    const cached = labels.get(key)
+    if (cached) return cached
+  }
+  reduceTexture(image)
+  ctx.putImageData(image, 0, 0)
+  const { spans } = await readText(c, area)
+  if (key && spans.length <= 100) {
+    if (labels.size >= 24) labels.delete(labels.keys().next().value!)
+    labels.set(key, spans)
+  }
+  return spans
+}
+
+export async function scanPage(p: PDFPageProxy, labels: Map<string, Span[]>) {
   const m = await extract(p)
   let images = await imageRegions(p)
   if (images.length || !m.spans.length) {
     const large = images.some((r) => r.width * r.height > 0.78) || !images.length
     const areas = large || images.length > 5 ? [all] : images
     for (const area of areas) {
-      const c = await raster(p, area === all ? 1550 : 950, area, 0, 2_200_000)
+      const c = await raster(p, area === all ? 1550 : 950, area, 0, 2_200_000, 'scan')
       try {
         const detected = large ? patches(c, m.spans) : []
-        reduceTexture(c)
-        const { spans } = await readText(c, area)
+        const spans = await readFigure(c, area, labels)
         if (large)
           images = [
             ...images.filter((r) => r.width * r.height <= 0.78),

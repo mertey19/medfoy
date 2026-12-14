@@ -981,6 +981,23 @@ kbd {
   margin: 18px 0;
   overflow-wrap: anywhere;
 }
+.importStatus {
+  gap: 12px;
+  padding: 12px 16px;
+  font-size: 14px;
+  line-height: 1.45;
+}
+.importStatus > svg {
+  color: var(--green);
+  flex-shrink: 0;
+}
+.importStatus strong {
+  color: var(--ink);
+}
+.importStatus small {
+  display: block;
+  margin-top: 2px;
+}
 .message {
   text-align: center;
   padding: 36px 16px;

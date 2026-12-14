@@ -44,6 +44,55 @@ test('Durdur, sekmeyi yeniden aç, devam et, yarım dizini kurtar', async ({ pag
   await page.reload()
   await expect(page.getByText(/500\/500 sayfa hazır/)).toBeVisible({ timeout: 40000 })
 })
+test('Toplu eklemede bir belgeyi duraklatmak diğerlerini engellemez', async ({ page }) => {
+  await page.goto('/')
+  await expect(page.getByText('Kütüphaneni oluştur')).toBeVisible()
+  await page
+    .locator('#files')
+    .setInputFiles(['tmp/pdfs/many.pdf', 'tmp/pdfs/edition0.pdf', 'tmp/pdfs/edition1.pdf'])
+  const rows = page.locator('.noteList .file')
+  const first = rows.filter({ hasText: 'many.pdf' })
+  await expect(first.locator('.progress')).toHaveText(/^[1-9]\d*\/500 sayfa hazır$/)
+  await first.getByTitle('Duraklat').click()
+  await expect(first.getByTitle('Devam et')).toBeVisible()
+  const paused = await first.locator('.progress').innerText()
+  await expect(rows.locator('strong')).toHaveText(['edition1.pdf', 'edition0.pdf', 'many.pdf'])
+  await expect(rows.filter({ hasText: 'edition1.pdf' })).toContainText('401/401 sayfa hazır', {
+    timeout: 40000,
+  })
+  await expect(rows.filter({ hasText: 'edition0.pdf' })).toContainText('400/400 sayfa hazır', {
+    timeout: 40000,
+  })
+  await expect(first.locator('.progress')).toHaveText(paused)
+  await page.reload()
+  await expect(first.locator('.progress')).toHaveText(paused)
+  await first.getByTitle('Devam et').click()
+  await expect(first.locator('.progress')).toHaveText('500/500 sayfa hazır', { timeout: 40000 })
+  await expect(page.locator('.importStatus')).toHaveCount(0)
+})
+
+test('İki sekmede tek kopya saklanır, işlem devralınır ve özgün kaynak açılır', async ({
+  page,
+  context,
+}) => {
+  await page.goto('/')
+  await expect(page.getByText('Kütüphaneni oluştur')).toBeVisible()
+  await page
+    .locator('#files')
+    .setInputFiles(['tmp/pdfs/many.pdf', 'tmp/pdfs/many.pdf', 'public/samples/Atlas.pdf'])
+  await expect(page.getByText(/zaten ekli/)).toBeVisible()
+  await expect(page.locator('.noteList .file')).toHaveCount(2)
+  const next = await context.newPage()
+  await next.goto(page.url())
+  await expect(next.getByText(/\/500 sayfa hazır/)).toBeVisible()
+  await page.close()
+  await expect(next.getByText(/500\/500 sayfa hazır/)).toBeVisible({ timeout: 40000 })
+  await expect(next.getByText(/3\/3 sayfa hazır/)).toBeVisible({ timeout: 20000 })
+  await expect(next.locator('.noteList .file')).toHaveCount(2)
+  await search(next)
+  await expect(next.getByTestId('crop').first()).toHaveAttribute('data-page', '3')
+  await expect(next.getByTestId('crop').first().locator('canvas')).toBeVisible()
+})
 test('Aynı içerik, yeni sürüm, silme ve kopan bağlantı', async ({ page }) => {
   await add(page)
   await page.locator('#files').setInputFiles({

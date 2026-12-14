@@ -71,7 +71,15 @@ export async function store(file: Blob, hash: string): Promise<Note['store']> {
     const handle = await folder.getFileHandle(hash, { create: true })
     if (typeof handle.createWritable === 'function') {
       try {
-        await file.stream().pipeTo(await handle.createWritable())
+        const output = await handle.createWritable()
+        try {
+          // Hand the Blob to OPFS directly instead of crossing into JS for each stream chunk.
+          await output.write(file)
+          await output.close()
+        } catch (err) {
+          await output.abort().catch(() => {})
+          throw err
+        }
         return 'opfs'
       } catch (err) {
         await folder.removeEntry(hash).catch(() => {})

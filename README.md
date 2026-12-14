@@ -42,6 +42,10 @@ Ders notunda “görülür”, şıkta “görülmez” yazıyorsa **Şık Otops
 
 PDF, PNG ve JPEG dosyalarını tarayıcına eklersin. Metin arama ve görsellerden yazı okuma (OCR) cihazında çalışır. Bunlar için hesap veya API anahtarı gerekmez.
 
+Birden fazla dosya seçtiğinde kayıt bitene kadar sekmeyi açık tut. Tarama sırasında başka sekmeye geçebilir, hazır sayfalarda arama yapabilir veya tek bir belgeyi duraklatabilirsin. İlerlemeyi **Kütüphane** bölümünde her belge için ayrı ayrı görebilirsin.
+
+Tarayıcı kapanırsa ya da cihaz uykuya geçerse tarama kesilebilir. MedFöy’ü aynı tarayıcı profilinde yeniden açtığında kaydedilmiş belgelerin eksik sayfaları otomatik işlenir. Kendin duraklattığın belgeler için **Devam et** düğmesini kullan.
+
 Varsayılan arayüzde [sınıf paylaşımı](docs/kullanim.md#sınıf-paylaşımı) ve [Claude açıklamaları](docs/kullanim.md#claude-ile-açıklama) kapalıdır. Kendi sunucunda her birini ayrı ayrı açabilirsin.
 
 Kütüphane tarayıcı profiline ve site adresine bağlıdır. Port değiştirirsen farklı bir kütüphane açılır. Site verilerini temizlemeden önce **Ayarlar ve yedekleme → Tam yedek** ile dosyalarını dışarı aktar.

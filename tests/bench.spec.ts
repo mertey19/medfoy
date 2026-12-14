@@ -3,14 +3,12 @@ import { writeFileSync, mkdirSync } from 'node:fs'
 import os from 'node:os'
 import { execFile } from 'node:child_process'
 import { promisify } from 'node:util'
+import type { Note } from '../lib/types'
 test.skip(!process.env.BENCH, 'npm run bench')
 test.setTimeout(400000)
-async function readings(page: Page, file: string, total: number) {
+async function monitor(page: Page) {
   const browser = page.context().browser()!
   const session = await browser.newBrowserCDPSession()
-  await page.goto('/')
-  await page.getByLabel('Arama', { exact: true }).waitFor()
-  await page.waitForTimeout(600)
   await page.evaluate(() => {
     const stats = { maxTask: 0, tasks: 0 }
     Object.assign(window, { stats })
@@ -40,6 +38,28 @@ async function readings(page: Page, file: string, total: number) {
   await memory()
   const baseline = peak
   const timer = setInterval(memory, 220)
+  return {
+    async stats() {
+      return {
+        browser: browser.version(),
+        cpu: os.cpus()[0].model,
+        ram: os.totalmem(),
+        baselineMiB: baseline || null,
+        peakMiB: peak || null,
+        ...(await page.evaluate(() => Reflect.get(window, 'stats'))),
+      }
+    },
+    async stop() {
+      clearInterval(timer)
+      await session.detach()
+    },
+  }
+}
+async function readings(page: Page, file: string, total: number) {
+  await page.goto('/')
+  await page.getByLabel('Arama', { exact: true }).waitFor()
+  await page.waitForTimeout(600)
+  const sample = await monitor(page)
   const start = Date.now()
   try {
     await page.locator('#files').setInputFiles('tmp/pdfs/' + file + '.pdf')
@@ -65,26 +85,72 @@ async function readings(page: Page, file: string, total: number) {
     ).toBeVisible({ timeout: 220000 })
     const full = Date.now() - start
     await page.waitForTimeout(500)
-    const frames = await page.evaluate(() => Reflect.get(window, 'stats'))
-    const res = {
-      file,
-      browser: browser.version(),
-      cpu: os.cpus()[0].model,
-      ram: os.totalmem(),
-      searched,
-      baselineMiB: baseline,
-      peakMiB: peak,
-      first,
-      full,
-      ...frames,
-    }
+    const res = { file, searched, first, full, ...(await sample.stats()) }
     console.log(res)
     mkdirSync('tmp/metrics', { recursive: true })
     writeFileSync('tmp/metrics/' + file + '.json', JSON.stringify(res, null, 2))
   } finally {
-    clearInterval(timer)
-    await session.detach()
+    await sample.stop()
   }
+}
+
+for (const [group, files] of Object.entries({
+  text: ['many', 'edition0', 'edition1'],
+  mixed: ['stress', 'many', 'lab'],
+})) {
+  test('Üç PDF · ' + group, async ({ page }, info) => {
+    await page.goto('/')
+    await expect(page.getByText('Kütüphaneni oluştur')).toBeVisible()
+    if (process.env.PROD) await page.waitForFunction(() => !!navigator.serviceWorker.controller)
+    await page.waitForTimeout(500)
+    const db = await page.evaluateHandle(
+      () =>
+        new Promise<IDBDatabase>((resolve, reject) => {
+          const open = indexedDB.open('medfoy-1')
+          open.onsuccess = () => resolve(open.result)
+          open.onerror = () => reject(open.error)
+        }),
+    )
+    const sample = await monitor(page)
+    const timings: Record<string, { saved: number; first?: number; full?: number }> = {}
+    const start = Date.now()
+    try {
+      await page.locator('#files').setInputFiles(files.map((file) => 'tmp/pdfs/' + file + '.pdf'))
+      for (;;) {
+        const notes = await db.evaluate(
+          (connection) =>
+            new Promise<Note[]>((resolve, reject) => {
+              const request = connection.transaction('notes').objectStore('notes').getAll()
+              request.onsuccess = () => resolve(request.result)
+              request.onerror = () => reject(request.error)
+            }),
+        )
+        const elapsed = Date.now() - start
+        for (const note of notes) {
+          if (note.state === 'error') throw Error(note.name + ' ' + JSON.stringify(note.failures))
+          const times = (timings[note.name] ??= { saved: elapsed })
+          if (note.ready) times.first ??= elapsed
+          if (note.state === 'ready') times.full ??= elapsed
+        }
+        if (
+          notes.length === files.length &&
+          notes.every((n) => n.state === 'ready' && n.total === n.ready)
+        )
+          break
+        await page.waitForTimeout(40)
+      }
+      const res = { group, full: Date.now() - start, timings, ...(await sample.stats()) }
+      console.log(res)
+      mkdirSync('tmp/metrics', { recursive: true })
+      writeFileSync(
+        'tmp/metrics/batch-' + group + '-' + info.repeatEachIndex + '.json',
+        JSON.stringify(res, null, 2),
+      )
+    } finally {
+      await sample.stop()
+      await db.evaluate((connection) => connection.close())
+    }
+  })
 }
 test('stress', async ({ page }) => readings(page, 'stress', 10))
 test('compressed', async ({ page }) => readings(page, 'large-4500', 1))

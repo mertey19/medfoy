@@ -115,7 +115,6 @@ function readerTargetFor(block: Block): ReaderTarget {
   }
 }
 
-let indexingResumed = false
 export default function Home() {
   const libraryRecords = useLiveQuery(() => db.notes.orderBy('created').reverse().toArray())
   const searchHistory =
@@ -154,7 +153,9 @@ export default function Home() {
   const [managedNoteId, setManagedNoteId] = useState('')
   const [regionEditor, setRegionEditor] = useState<{ scan: Scan; initial?: string }>()
   const [notice, setNotice] = useState('')
-  const [importingFileName, setImportingFileName] = useState('')
+  const [pendingImports, setPendingImports] = useState(0)
+  const [loadingSamples, setLoadingSamples] = useState(false)
+  const isImporting = pendingImports > 0 || loadingSamples
   const [hasPersistentStorage, setHasPersistentStorage] = useState<boolean>()
   const [isOnline, setIsOnline] = useState(true)
   const [priorEvidenceIds, setPriorEvidenceIds] = useState<string[]>([])
@@ -187,7 +188,8 @@ export default function Home() {
       ? scopedNotes.length + ' belge'
       : (searchScopes.get(scopeKey)?.name ?? 'Tüm kütüphane')
   const isLibraryEmpty = libraryRecords && notes.length === 0
-  const isIndexing = scopedNotes.some((note) => !note.total || note.ready < note.total)
+  const indexingCount = notes.filter((note) => note.state === 'indexing').length
+  const hasIncompleteNotes = scopedNotes.some((note) => !note.total || note.ready < note.total)
   const viewTitle = viewTitles[view]
   const records = view === 'saved' ? savedStudies : searchHistory
   const isSaved =
@@ -196,10 +198,12 @@ export default function Home() {
       (record) => record.source === selectedBlock.evidenceId && record.query === query.trim(),
     )
   useEffect(() => {
-    if (!indexingResumed) {
-      indexingResumed = true
-      void resume()
+    const recoverImports = () => {
+      if (document.visibilityState === 'visible') void resume()
     }
+    void resume()
+    document.addEventListener('visibilitychange', recoverImports)
+    window.addEventListener('pageshow', recoverImports)
     const syncConnectionStatus = () => {
       setIsOnline(navigator.onLine)
       if (classroomEnabled && navigator.onLine)
@@ -228,6 +232,8 @@ export default function Home() {
         .register('/sw.js')
         .catch(() => setNotice('Çevrimdışı bileşenler yüklenemedi.'))
     return () => {
+      document.removeEventListener('visibilitychange', recoverImports)
+      window.removeEventListener('pageshow', recoverImports)
       window.removeEventListener('online', syncConnectionStatus)
       window.removeEventListener('offline', syncConnectionStatus)
     }
@@ -372,35 +378,39 @@ export default function Home() {
     if (isSampleLibrary) place = { term: 'Örnek kütüphane', board: 'Sentetik notlar', course: '' }
     setManagedNoteId('')
     closeMenu()
-    try {
-      if (navigator.storage?.persist)
-        try {
-          setHasPersistentStorage(await navigator.storage.persist())
-        } catch {}
-      for (const file of files) {
-        setImportingFileName(file.name)
+    setPendingImports((count) => count + files.length)
+    if (navigator.storage?.persist)
+      void navigator.storage
+        .persist()
+        .then(setHasPersistentStorage)
+        .catch(() => {})
+    const remaining = files.values()
+    async function saveFiles() {
+      for (const file of remaining) {
         try {
           const addedNote = await addNote(file, place, previousVersion)
           if (scopeKey === 'custom') setCustomNoteIds((old) => [...old, addedNote.id])
         } catch (e) {
           errors.push(file.name + ' · ' + errorText(e))
+        } finally {
+          setPendingImports((count) => count - 1)
         }
       }
-      if (isSampleLibrary) {
-        selectScope('')
-        setQuery('Merkez halka petrol yeşilidir')
-        setQuestionStem('Atlas kesiti için hangisi doğrudur?')
-        setShowQuestionStem(true)
-      }
-      if (view !== 'work') navigateTo('notes')
-      if (errors.length) setNotice(errors.join(' / '))
-    } finally {
-      setImportingFileName('')
     }
+    // A large file can be hashed while the next file is saved, with at most two writers.
+    await Promise.all([saveFiles(), saveFiles()])
+    if (isSampleLibrary) {
+      selectScope('')
+      setQuery('Merkez halka petrol yeşilidir')
+      setQuestionStem('Atlas kesiti için hangisi doğrudur?')
+      setShowQuestionStem(true)
+    }
+    if (view !== 'work') navigateTo('notes')
+    if (errors.length) setNotice(errors.join(' / '))
   }
   async function loadSampleLibrary() {
     try {
-      setImportingFileName('Örnek notlar')
+      setLoadingSamples(true)
       const sampleFiles = await Promise.all(
         ['Atlas', 'Atolye'].map(async (sampleName) => {
           const response = await fetch('/runtime/' + sampleName + '.data')
@@ -408,9 +418,10 @@ export default function Home() {
           return new File([await response.blob()], sampleName + '.pdf', { type: 'application/pdf' })
         }),
       )
+      setLoadingSamples(false)
       await importFiles(sampleFiles, true)
     } catch (e) {
-      setImportingFileName('')
+      setLoadingSamples(false)
       setNotice(errorText(e))
     }
   }
@@ -574,9 +585,28 @@ export default function Home() {
     <StartLibrary
       attach={pickNotes}
       demo={loadSampleLibrary}
-      busy={!!importingFileName}
+      busy={isImporting}
       settings={() => setDialog('settings')}
     />
+  )
+  const importStatus = (isImporting || indexingCount > 0) && (
+    <div className="row status importStatus" role="status">
+      <LoaderCircle className="spin" aria-hidden="true" />
+      <div className="grow">
+        <strong>
+          {loadingSamples
+            ? 'Örnek notlar açılıyor…'
+            : pendingImports
+              ? pendingImports + ' dosya bu cihaza kaydediliyor'
+              : indexingCount + ' belge taranıyor'}
+        </strong>
+        <small>
+          {isImporting
+            ? 'Kayıt bitene kadar bu sekmeyi açık tut.'
+            : 'Sekmeyi değiştirebilirsin. Tarayıcı taramayı duraklatırsa döndüğünde devam eder.'}
+        </small>
+      </div>
+    </div>
   )
   return (
     <Desk.Provider
@@ -648,7 +678,7 @@ export default function Home() {
             </button>
           </div>
           <div className="sideContent">
-            <button className="primary add" disabled={!!importingFileName} onClick={pickNotes}>
+            <button className="primary add" disabled={isImporting} onClick={pickNotes}>
               <Plus />
               Ders notu ekle
             </button>
@@ -937,16 +967,11 @@ export default function Home() {
                       Ara
                     </span>
                   </div>
+                  {importStatus}
                   {!hasSearched && !phone && studyTools}
-                  {importingFileName && (
-                    <div className="row status">
-                      <LoaderCircle className="spin" />
-                      {importingFileName} ekleniyor…
-                    </div>
-                  )}
-                  {isLibraryEmpty && !importingFileName && librarySetup}
+                  {isLibraryEmpty && !isImporting && librarySetup}
                   {!hasSearched && phone && studyTools}
-                  {isIndexing && hasSearched && (
+                  {hasIncompleteNotes && hasSearched && (
                     <p className="status">
                       Arama yalnızca hazır sayfaları kapsıyor. Diğer sayfalar için biraz sonra
                       tekrar ara.
@@ -1182,8 +1207,9 @@ export default function Home() {
                   <Shortcuts view={view} />
                   {view === 'notes' ? (
                     <>
+                      {importStatus}
                       {isLibraryEmpty ? (
-                        librarySetup
+                        !isImporting && librarySetup
                       ) : (
                         <>
                           <div className="row between listTitle">

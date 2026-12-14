@@ -1,78 +1,149 @@
 import { db, room, store, digest, original, discard } from './storage'
-import { type Note, type Place, blank, errorText, pageKey } from './types'
+import { type Note, type Place, type Scan, blank, errorText, pageKey } from './types'
 import { identify, openPdf } from './pdf'
-import { analyze } from './analyze'
+import { createAnalyzer } from './analyze'
 
-let work = Promise.resolve()
-const stopped = new Set<string>()
+type Job = { note: Note; only?: number }
+const waiting: Job[] = []
+const active = new Map<string, Job>()
+let lastCreated = 0
+
 async function exclusive<T>(key: string, run: () => Promise<T>): Promise<T> {
   if (navigator.locks) return await navigator.locks.request('medfoy:' + key, run)
   return run()
 }
+
 export async function pause(id: string) {
-  stopped.add(id)
+  for (let i = waiting.length - 1; i >= 0; i--) if (waiting[i].note.id === id) waiting.splice(i, 1)
   await db.notes.update(id, { state: 'paused' })
 }
-export function enqueue(n: Note, only?: number) {
-  stopped.delete(n.id)
-  work = work
-    .then(() =>
-      exclusive('index', async () => {
-        const latest = await db.notes.get(n.id)
-        if (stopped.has(n.id) || !latest || (latest.state === 'ready' && !only)) return
-        n = latest
-        await db.notes.update(n.id, { state: 'indexing', error: undefined })
-        const blob = await original(n)
-        const pdf = n.kind === 'pdf' ? await openPdf(blob) : null
-        const total = pdf?.numPages ?? 1
-        let ready = await db.pages.where('documentId').equals(n.id).count()
-        const failures = { ...n.failures }
-        await db.notes.update(n.id, { total, ready })
-        try {
-          for (let i = only ?? 1; i <= (only ?? total); i++) {
-            if (stopped.has(n.id)) break
-            const exists = await db.pages.get(pageKey(n.id, i))
-            if (exists && !only) continue
-            try {
-              const scan = await analyze(n, i, pdf, blob)
-              await db.transaction('rw', db.notes, db.pages, async () => {
-                const current = await db.notes.get(n.id)
-                if (!current || current.hash !== n.hash || current.state === 'paused') {
-                  stopped.add(n.id)
-                  return
-                }
-                if (stopped.has(n.id)) return
-                await db.pages.put(scan)
-                if (!exists) ready++
-                delete failures[i]
-                await db.notes.update(n.id, { ready, failures })
-              })
-            } catch (err) {
-              failures[i] = errorText(err).includes('maximum allowed')
-                ? 'Görsel 22 megapiksel sınırını aşıyor. Sayfa atlandı.'
-                : errorText(err)
-              await db.notes.update(n.id, { failures })
-            }
-            if (i % 5 === 0) await new Promise((r) => setTimeout(r, 0))
-          }
-          if (!stopped.has(n.id))
-            await db.notes.update(n.id, {
-              state: ready === total ? 'ready' : Object.keys(failures).length ? 'error' : 'paused',
-            })
-        } finally {
-          await pdf?.loadingTask.destroy()
-        }
-      }),
+
+// PDF.js can reserve the whole file length even with range reads. A single
+// oversized document must still be allowed to run when the queue is empty.
+function drain() {
+  const memory = (navigator as Navigator & { deviceMemory?: number }).deviceMemory ?? 4
+  const cores = navigator.hardwareConcurrency || 4
+  const slots = memory <= 2 || cores <= 2 ? 1 : cores < 6 || memory < 4 ? 2 : 3
+  const budget = Math.min(256, memory * 32) * 2 ** 20
+  while (active.size < slots && waiting.length) {
+    const bytes = Array.from(active.values()).reduce((sum, job) => sum + job.note.size, 0)
+    const index = waiting.findIndex(
+      ({ note }) => !active.has(note.id) && (!active.size || bytes + note.size <= budget),
     )
-    .catch(async (e) => {
-      await db.notes.update(n.id, { state: 'error', error: errorText(e) })
-    })
-  return work
+    if (index < 0) break
+    const [job] = waiting.splice(index, 1)
+    const id = job.note.id
+    active.set(id, job)
+    void exclusive('index:' + id, () => indexDocument(job))
+      .catch(async (err) => {
+        await db.notes
+          .where('id')
+          .equals(id)
+          .and((n) => n.hash === job.note.hash && n.state === 'indexing')
+          .modify({ state: 'error', error: errorText(err) })
+      })
+      .finally(() => {
+        active.delete(id)
+        drain()
+      })
+  }
 }
+
+function schedule(note: Note, only?: number) {
+  if (waiting.some((job) => job.note.id === note.id && job.only === only)) return
+  waiting.push({ note, only })
+  drain()
+}
+
+export async function enqueue(note: Note, only?: number) {
+  const changed = await db.notes
+    .where('id')
+    .equals(note.id)
+    .and((n) => n.hash === note.hash && n.store !== 'missing')
+    .modify({ state: 'indexing', error: undefined })
+  if (changed) schedule(note, only)
+}
+
 export async function resume() {
-  for (const n of await db.notes.toArray())
-    if (n.state === 'indexing' && n.store !== 'missing') void enqueue(n)
+  for (const note of await db.notes.toArray())
+    if (note.state === 'indexing' && note.store !== 'missing' && !active.has(note.id))
+      schedule(note)
 }
+
+async function indexDocument({ note, only }: Job) {
+  const latest = await db.notes.get(note.id)
+  if (!latest || latest.hash !== note.hash || latest.store === 'missing') return
+  if (latest.state !== 'indexing') {
+    if (!only || latest.state !== 'error' || !latest.failures[only]) return
+    await db.notes.update(note.id, { state: 'indexing', error: undefined })
+  }
+  const blob = await original(latest)
+  const pdf = latest.kind === 'pdf' ? await openPdf(blob) : null
+  try {
+    const total = pdf?.numPages ?? 1
+    const analyze = createAnalyzer(latest, pdf, blob)
+    // Read only keys once on restart. Never load full scans or replace corrected pages.
+    const saved = new Set(await db.pages.where('documentId').equals(note.id).primaryKeys())
+    const failures = { ...latest.failures }
+    const batch: Scan[] = []
+    let ready = saved.size
+    let lastWrite = performance.now()
+    let blockCount = 0
+
+    async function flush(final: boolean) {
+      return db.transaction('rw', db.notes, db.pages, async () => {
+        const current = await db.notes.get(note.id)
+        if (!current || current.hash !== note.hash || current.state !== 'indexing') return false
+        if (batch.length) {
+          await db.pages.bulkPut(batch)
+          ready += batch.length
+          batch.length = 0
+          blockCount = 0
+        }
+        const state = !final
+          ? 'indexing'
+          : ready === total
+            ? 'ready'
+            : Object.keys(failures).length
+              ? 'error'
+              : 'paused'
+        await db.notes.update(note.id, { total, ready, failures, state })
+        lastWrite = performance.now()
+        return true
+      })
+    }
+
+    if (!(await flush(false))) return
+    for (let page = only ?? 1; page <= (only ?? total); page++) {
+      if (saved.has(pageKey(note.id, page))) continue
+      try {
+        const scan = await analyze(page)
+        batch.push(scan)
+        blockCount += scan.blocks.length
+        delete failures[page]
+      } catch (err) {
+        failures[page] = errorText(err).includes('maximum allowed')
+          ? 'Görsel 22 megapiksel sınırını aşıyor. Sayfa atlandı.'
+          : errorText(err)
+      }
+      // Show the first result immediately. Small transactions yield to the UI
+      // without depending on throttled timers or waiting for the next paint.
+      if (only || page === total) break
+      if (
+        !ready ||
+        batch.length >= 12 ||
+        blockCount >= 400 ||
+        performance.now() - lastWrite >= 160
+      ) {
+        if (!(await flush(false))) return
+      }
+    }
+    await flush(true)
+  } finally {
+    await pdf?.loadingTask.destroy()
+  }
+}
+
 export async function addNote(
   file: File,
   place: Place = blank,
@@ -80,6 +151,9 @@ export async function addNote(
   exam = false,
   restoreId?: string,
 ) {
+  // Preserve selection order for version comparisons even if the smaller file finishes first.
+  const created = Math.max(Date.now(), lastCreated + 1)
+  lastCreated = created
   const kind = await identify(file)
   await room(file.size)
   const hash = await digest(file)
@@ -106,7 +180,7 @@ export async function addNote(
           total: 0,
           ready: 0,
           state: 'indexing',
-          created: Date.now(),
+          created,
           failures: {},
         }
     try {
@@ -115,7 +189,8 @@ export async function addNote(
       if (!(await db.notes.where('hash').equals(hash).count())) await discard(n)
       throw err
     }
-    if (n.ready < n.total || !n.total) void enqueue(n)
+    if (n.state === 'indexing') schedule(n)
+    else if (n.ready < n.total || !n.total) await enqueue(n)
     return n
   })
 }

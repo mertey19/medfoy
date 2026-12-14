@@ -91,6 +91,7 @@ export async function raster(
   crop = all,
   angle = 0,
   budget = 4_500_000,
+  purpose: 'reader' | 'scan' = 'reader',
 ) {
   const rotation = (page.rotate + angle) % 360
   const { width, height } = page.getViewport({ scale: 1, rotation })
@@ -101,8 +102,14 @@ export async function raster(
     offsetX: -width * scale * crop.x,
     offsetY: -height * scale * crop.y,
   })
-  await page.render({ canvas, viewport }).promise
-  return canvas
+  if (purpose === 'scan') canvas.dataset.medfoyScan = '1'
+  try {
+    await page.render({ canvas, viewport }).promise
+    return canvas
+  } catch (err) {
+    canvas.width = 0
+    throw err
+  }
 }
 export async function identify(file: Blob): Promise<Note['kind']> {
   const bytes = new Uint8Array(await file.slice(0, 1024).arrayBuffer())

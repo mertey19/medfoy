@@ -134,6 +134,17 @@ def corpus():
     c.save()
 
 
+def repeated_labels():
+    c = start(tmp / "labels.pdf")
+    common = picture("Kuzey Kulesi", "#4acdca")
+    different = picture("Fener Bayiri", "#4acdca")
+    for i in range(1, 7):
+        page(c, f"Oturum {i}")
+        c.drawImage(different if i == 4 else common, 320, 53, 310, 170)
+        c.showPage()
+    c.save()
+
+
 def geometry():
     c = start(tmp / "points.pdf")
     font, size = "Regular", 20
@@ -174,4 +185,5 @@ def geometry():
 
 if __name__ == "__main__":
     corpus()
+    repeated_labels()
     geometry()

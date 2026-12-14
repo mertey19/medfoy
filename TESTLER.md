@@ -54,17 +54,41 @@ npm.cmd run bench
 
 Bu sonuçlar sentetik belgelerle ölçüldü. Gerçek sınav başarısını veya klinik doğruluğu ölçmez.
 
+## Aynı anda üç PDF
+
+14 Aralık 2026'da Windows üzerinde Chrome 158.0.8127.108, Ryzen 7 7435HS ve 15,8 GiB RAM ile [önceki sürümü](https://github.com/mertey19/medfoy/commit/c638c56097a9e5a9110975cb7b81ba953a38739e) ve yeni sürümü karşılaştırdım. Her ölçümde boş bir profilde üç PDF tek seferde seçildi. Tabloda üç koşunun ortanca değerleri var. Sayfa sayıları IndexedDB üzerinden yaklaşık 40 ms aralıklarla, Chrome süreçlerinin toplam çalışma kümesi yaklaşık 220 ms aralıklarla okundu.
+
+| Dosyalar | Sürüm | Üçüncü dosyanın ilk aranabilir sayfası | Tüm sayfalar | Chrome tepe belleği |
+| --- | --- | ---: | ---: | ---: |
+| 500 + 400 + 401 sayfa | Önceki | 7,94 sn | 11,20 sn | 998 MiB |
+| 500 + 400 + 401 sayfa | Yeni | 0,57 sn | 3,60 sn | 994 MiB |
+| 168 MB görsel PDF + 500 + 12 sayfa | Önceki | 18,79 sn | 19,57 sn | 1.522 MiB |
+| 168 MB görsel PDF + 500 + 12 sayfa | Yeni | 0,49 sn | 19,23 sn | 1.529 MiB |
+
+Görsel ağırlıklı grupta toplam süre önceki sürümde 19,56–39,91 sn, yeni sürümde 13,31–27,98 sn arasında değişti. Bu grupta en belirgin fark küçük dosyalara erken erişim oldu. Tablodaki bellek değerleri tarayıcının diğer süreçlerini de içeriyor.
+
+[Gizli sekme testi](tests/background.spec.ts) Chrome'un otomatik odak ayarını kullanmadan 12, 500 ve 4 sayfalık PDF'leri seçer ve başka bir sekmeyi öne getirir. Önceki sürüm 23 saniyelik gözlem boyunca ilk belgenin yedinci sayfasında kaldı. Yeni sürümde 516 sayfa da sekme gizliyken 2,94 saniyede kaydedildi. Bu ayrı ölçümde kayıtlar yaklaşık 250 ms aralıklarla kontrol edildi. Cihaz uykudayken çalışma bu deneye dahil değildir.
+
+Aynı dosyalarla karşılaştırmayı tekrarlamak için üretim sunucusu açıkken ve yukarıdaki test değişkenleri ayarlıyken çalıştır.
+
+```powershell
+npm.cmd run test:e2e -- tests/background.spec.ts
+$env:BENCH="1"
+npm.cmd run test:e2e -- tests/bench.spec.ts --grep "Üç PDF" --repeat-each=3 --workers=1
+Remove-Item Env:BENCH
+```
+
 ## Büyük PDF ölçümleri
 
-Windows, Ryzen 7 7435HS, 15,8 GiB RAM ve Chrome 158.0.8127.108 ile tek çalıştırmada alınan değerler aşağıdadır.
+14 Aralık 2026'da aynı bilgisayarda her dosyayı tek başına seçerek aşağıdaki süreleri ölçtüm. Her satır bir çalıştırmayı gösteriyor.
 
 | Belge | İlk aranabilir sayfa | Tüm sayfalar | Chrome başlangıç → tepe |
 | --- | ---: | ---: | ---: |
-| 168 MB, 10 görsel sayfa | 3,929 sn | 9,818 sn | 543 → 1.607 MiB |
-| 4.500 × 4.500 sıkıştırılmış görsel | 1,375 sn | 1,378 sn | 658 → 1.091 MiB |
-| 500 metin sayfası | 0,232 sn | 3,621 sn | 707 → 977 MiB |
+| 168 MB, 10 görsel sayfa | 3,038 sn | 9,488 sn | 624 → 1.550 MiB |
+| 4.500 × 4.500 sıkıştırılmış görsel | 1,926 sn | 1,929 sn | 616 → 1.075 MiB |
+| 500 metin sayfası | 0,395 sn | 1,739 sn | 650 → 890 MiB |
 
-İlk dosyanın seçiminden kaynak kesitinin ekrana gelmesine kadar 4,304 saniye geçti. Hazır 500 sayfalık dizinde ilk arama 331 ms, sonraki 30 farklı aramanın p95 süresi 186 ms sürdü.
+İlk dosyanın seçiminden kaynak kesitinin ekrana gelmesine kadar 3,455 saniye geçti. Hazır 500 sayfalık dizinde ilk arama 348 ms, sonraki 30 farklı aramanın p95 süresi 208 ms sürdü.
 
 [Bellek ölçümü](scripts/memory.py) Chrome ve alt süreçlerinin çalışma kümelerini toplar. Paylaşılan bellek birden fazla kez sayılabilir. [Arama ölçümü](tests/bench.spec.ts) kesit çizilene kadar geçen süreyi içerir.
 
