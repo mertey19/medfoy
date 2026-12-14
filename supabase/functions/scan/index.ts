@@ -1,6 +1,6 @@
 import { getDocument, Util, OPS } from 'npm:unpdf@3.1.0/pdfjs'
 import { positionText } from './coordinates.ts'
-import { frameSize, maxBodyBytes, unpackFrames } from '../_shared/frames.ts'
+import { batchSize, frameSize, maxBatches, maxBodyBytes, unpackFrames } from '../_shared/frames.ts'
 import { credential as service, signPage } from '../_shared/page-auth.ts'
 
 // Supabase provides this global in addition to Deno's web APIs.
@@ -20,16 +20,18 @@ async function rpc(
   ticket: string,
   bytes_in = 0,
   packed?: string,
+  part?: number,
 ): Promise<{ code: number; data?: string }> {
   if (!service || !base) throw Error('config')
-  const r = await fetch(base + '/rest/v1/rpc/medfoy_scan', {
+  const procedure = part === undefined ? 'medfoy_scan' : 'medfoy_scan_part'
+  const r = await fetch(base + '/rest/v1/rpc/' + procedure, {
     method: 'POST',
     headers: {
       apikey: service,
       ...(service.startsWith('sb_secret_') ? {} : { Authorization: 'Bearer ' + service }),
       'Content-Type': 'application/json',
     },
-    body: JSON.stringify({ op, ticket, bytes_in, packed }),
+    body: JSON.stringify({ op, ticket, bytes_in, packed, part }),
     signal: AbortSignal.timeout(8000),
   })
   if (!r.ok) throw Error('quota ledger')
@@ -134,13 +136,16 @@ async function scan(data: Uint8Array<ArrayBuffer>, token: string, id: string) {
   }
 }
 
-async function scanFrames(data: Uint8Array<ArrayBuffer>, token: string, id: string) {
+async function scanFrames(data: Uint8Array<ArrayBuffer>, token: string, id: string, part?: number) {
   const frames = unpackFrames(data)
   const hashValue = await hash(data)
   const results: (unknown[] | null)[] = Array(frames.length).fill(null)
   // Each bounded page gets a separate CPU budget. Keep the fan-out under
   // Supabase's nested-call limit, including when every page needs OCR.
   const pending = frames.entries()
+  // At most 24 OCR calls per packet, including retries. A failed page is
+  // explicitly left for the device when the recovery allowance is spent.
+  let retries = part === undefined ? 0 : 4
   async function consume() {
     for (const [i, frame] of pending) {
       if (!frame) {
@@ -149,13 +154,24 @@ async function scanFrames(data: Uint8Array<ArrayBuffer>, token: string, id: stri
       }
       try {
         frameSize(frame)
-        const response = await fetch(base + '/functions/v1/scan-page', {
-          method: 'POST',
-          redirect: 'error',
-          signal: AbortSignal.timeout(18000),
-          headers: { 'Content-Type': 'image/jpeg', 'x-page-signature': await signPage(frame) },
-          body: frame,
-        })
+        const request = async () =>
+          fetch(base + '/functions/v1/scan-page', {
+            method: 'POST',
+            redirect: 'error',
+            signal: AbortSignal.timeout(18000),
+            headers: { 'Content-Type': 'image/jpeg', 'x-page-signature': await signPage(frame) },
+            body: frame,
+          })
+        let response = await request()
+        if (
+          retries > 0 &&
+          (response.status === 546 || response.status === 503 || response.status === 504)
+        ) {
+          retries--
+          await response.body?.cancel()
+          await new Promise((resolve) => setTimeout(resolve, 650))
+          response = await request()
+        }
         if (!response.ok) {
           await response.body?.cancel()
           console.warn('Page recognition unavailable', response.status)
@@ -169,9 +185,10 @@ async function scanFrames(data: Uint8Array<ArrayBuffer>, token: string, id: stri
       }
     }
   }
-  await Promise.all([consume(), consume(), consume()])
+  await Promise.all(part === undefined ? [consume(), consume(), consume()] : [consume(), consume()])
   const payload = new Blob([JSON.stringify({ hash: hashValue, recognized: results })])
-  await rpc('finish', id, 0, await encrypt(payload, token))
+  const finished = await rpc('finish', id, 0, await encrypt(payload, token), part)
+  if (finished.code !== 204) throw Error('closed')
 }
 
 Deno.serve(async (req) => {
@@ -179,7 +196,7 @@ Deno.serve(async (req) => {
   if (!from || !clients.has(from)) return new Response(null, { status: 403 })
   const headers = {
     'Access-Control-Allow-Origin': from,
-    'Access-Control-Allow-Headers': 'content-type, x-scan, x-size',
+    'Access-Control-Allow-Headers': 'content-type, x-scan, x-size, x-parts, x-part',
     'Access-Control-Allow-Methods': 'POST',
     'Access-Control-Max-Age': '3600',
     'Cache-Control': 'no-store',
@@ -205,8 +222,27 @@ Deno.serve(async (req) => {
     (!Number.isSafeInteger(size) || size < 1 || size > maxBodyBytes)
   )
     return reply(413)
+  const manifest = req.headers.get('x-parts')
+  const index = req.headers.get('x-part')
+  const part = index === null ? undefined : Number(index)
+  if (
+    manifest !== null &&
+    (op !== 'reserve' || !/^[1-9][0-9]{0,7}(,[1-9][0-9]{0,7}){1,4}$/.test(manifest))
+  )
+    return reply(400)
+  if (
+    part !== undefined &&
+    (op !== 'frames' || !Number.isInteger(part) || part < 1 || part > maxBatches)
+  )
+    return reply(400)
   try {
-    const { code, data } = await rpc(opening ? 'start' : op, id, size)
+    const { code, data } = await rpc(
+      part !== undefined ? 'claim' : opening ? 'start' : op,
+      id,
+      size,
+      manifest ?? undefined,
+      manifest !== null ? 0 : part,
+    )
     if (op === 'reserve' && code === 201) return reply(201, { token })
     if (op === 'status' && code === 200) return reply(200, { data })
     if (opening && code === 202) {
@@ -220,12 +256,14 @@ Deno.serve(async (req) => {
         offset += chunk.byteLength
       }
       if (offset !== size) throw Error('size')
-      if (op === 'frames') unpackFrames(buffer)
-      else if (!new TextDecoder().decode(buffer.subarray(0, 1024)).includes('%PDF-'))
+      if (op === 'frames') {
+        const frames = unpackFrames(buffer)
+        if (part !== undefined && frames.filter(Boolean).length > batchSize) throw Error('pages')
+      } else if (!new TextDecoder().decode(buffer.subarray(0, 1024)).includes('%PDF-'))
         throw Error('pdf')
       const processDocument = op === 'frames' ? scanFrames : scan
       EdgeRuntime.waitUntil(
-        processDocument(buffer, token, id)
+        processDocument(buffer, token, id, part)
           .catch(() => rpc('cancel', id))
           .catch(() => {}),
       )

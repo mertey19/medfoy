@@ -28,6 +28,7 @@ export type Note = Place & {
     | 'quota'
     | 'unavailable'
     | 'mixed'
+    | 'partial'
     | 'visual'
     | 'syncing'
   error?: string

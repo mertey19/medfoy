@@ -1524,14 +1524,14 @@ export default function Home() {
               dön.
             </p>
             <p>
-              32 MB’a kadar PDF’nin kopyası metin taraması için Supabase’e gönderilir. Daha büyük
-              dosyalarda yalnızca yazı tanıma için hazırlanan sayfa görüntüleri gönderilir. Orijinal
-              PDF cihazında kalır.
+              32 MB üzerindeki PDF’lerde ve 24 sayfayı aşan görselli belgelerde yalnızca taranacak
+              sayfaların sıkıştırılmış görüntüleri Supabase’e gönderilir. Diğer PDF’lerin bir
+              kopyası metin taraması için gönderilir. Orijinal cihazında kalır.
             </p>
             <small>
-              Büyük PDF’lerde en fazla 24 görsel sayfa ve 32 MB aktarım desteklenir. Sınıra veya
-              ücretsiz kotaya sığmayan belgeler cihazında tamamlanır. Hasta bilgisi, kişisel veri
-              veya gizli belge gönderme.
+              En fazla 100 görsel sayfa ve toplam 32 MB aktarım desteklenir. Sınırı aşan, ücretsiz
+              kotaya sığmayan veya yarım kalan işler cihazında tamamlanır. Hasta bilgisi, kişisel
+              veri veya gizli belge gönderme.
             </small>
             <div className="row wrap">
               <button className="primary" onClick={() => remoteFiles.current?.click()}>

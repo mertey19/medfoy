@@ -4,16 +4,16 @@ Bu hizmet MedFöy’ün isteğe bağlı tarama yolu için kullanılır. İstemci
 
 ## Kurulum ve sınırlar
 
-1. Ücretsiz kuruluşu ve boş proje hakkını doğrula. Veritabanı için `migrations` altındaki SQL dosyasını uygula. PostgreSQL içindeki `pg_cron` temizliği beş dakikada bir çalıştırır.
+1. Ücretsiz kuruluşu ve boş proje hakkını doğrula. Veritabanı için `migrations` altındaki SQL dosyalarını zaman sırasıyla uygula. PostgreSQL içindeki `pg_cron` temizliği beş dakikada bir çalıştırır.
 2. Önce `scan-page`, ardından `scan` işlevini `functions/_shared` bağımlılıklarıyla yayımla. `config.toml` içindeki JWT ayarlarını koru. Her iki işlevde servis anahtarı Supabase ortamından gelir. İstemciye ekleme. Sunucu ve istemcide proje adresini ve izinli kökenleri birlikte güncelle. Resmî sürümde yalnızca canlı alan adı ve yerel doğrulama adresi etkin.
 3. Ücretsiz planın güncel [kullanım sınırlarını](https://supabase.com/docs/guides/platform/billing-on-supabase) kontrol et. Projeyi ücretli bir kuruluşa taşırsan bu korumalar faturalandırma sınırı olarak kabul edilemez. Başka projeler de aynı kuruluşun ağ ve işlev kotasını tüketebilir. Servisi kapatmak için Supabase’de yalnızca `scan` işlevini devre dışı bırakmak yeterli. Uygulama yerel işleme döner.
 
 | Kaynak | MedFöy sınırı |
 | --- | --- |
 | Arka plan taraması için PDF boyutu | En fazla 200.000.000 bayt |
-| Aktarım | En fazla 32.000.000 bayt PDF veya aynı sınırda bir görsel paketi |
-| Görsel paketi | En fazla 24 görsel sayfa, her biri en fazla 3 MB ve 2,22 megapiksel |
-| Aynı anda aktarım veya tarama | 3 |
+| Aktarım | En fazla 32.000.000 bayt PDF veya görsel paketlerinin toplamı için aynı sınır |
+| PDF başına görsel tarama | En fazla 100 görsel sayfa, her biri en fazla 3 MB ve 2,22 megapiksel |
+| Aynı anda aktarım veya tarama | 3 belge |
 | Son 24 saatte ayrılan işler | 20 |
 | Son 31 günde ayrılan işler ve toplam girdi | 300 iş, 1.200.000.000 bayt |
 | Veritabanı boyutu | 250.000.000 bayttan itibaren yeni iş kabul edilmez |
@@ -25,11 +25,13 @@ Bu hizmet MedFöy’ün isteğe bağlı tarama yolu için kullanılır. İstemci
 
 ## Büyük PDF akışı
 
-32 MB üzerindeki PDF’lerde tarayıcı metni ve konumları yerelde saklar. Her sayfayı sırayla açar. Metin katmanındaki karakterleri geçici tarama görüntüsünde kapatır. Fotoğraf ağırlıklı slaytlarda doku gürültüsünü azaltır. Bu işlem orijinal dosyaya veya okuyucudaki görüntüye uygulanmaz. Ön hazırlık bitmeden ekran kilitlenirse tarayıcı durabilir.
+32 MB üzerindeki PDF’lerde ve 24 sayfadan uzun görselli belgelerde tarayıcı metni ve konumları yerelde saklar. Her sayfayı sırayla açar. Metin katmanındaki karakterleri geçici tarama görüntüsünde kapatır. Fotoğraf ağırlıklı slaytlarda doku gürültüsünü azaltır. Bu işlem orijinal dosyaya veya okuyucudaki görüntüye uygulanmaz. Ön hazırlık bitmeden ekran kilitlenirse tarayıcı durabilir.
 
-`scan/frames` uç noktası sayfa sırasını koruyan tek bir paket alır. Başlıkta MF01, sayfa sayısı ve her sayfanın bayt uzunluğu bulunur. Metin katmanı yeterliyse uzunluk sıfırdır. Hem tarayıcı hem sunucu paket sınırlarını doğrular. İşlem kabul edilince sunucu HTTP 202 döner ve `EdgeRuntime.waitUntil` işi arka planda sürdürür.
+`scan/frames` uç noktası, 24 görsel sayfaya kadar tek paket alır. 25–100 görsel sayfalı belgeleri istemci en fazla 20 görsel sayfalık gruplara böler. MF01 başlığında sayfa sayısı ve her sayfanın bayt uzunluğu bulunur. Yerelde çözülen metin sayfalarının uzunluğu sıfırdır. Tarayıcı toplam aktarımı sınırlar ve sunucu her paket boyutunu önceden ayrılan bütçeyle karşılaştırır.
 
-`scan` aynı anda en fazla üç sayfayı `scan-page` işlevine yönlendirir. Her görüntü için gövde özetini ve zamanı kapsayan, bir dakika geçerli HMAC imzası gerekir. İşlev Türkçe ve İngilizce Tesseract ile metin ve koordinatları döndürür. Tek bir iş en fazla 24 iç çağrı yapar. Bu çağrılar SQL’deki günlük uygulama sayacına dahil değildir, iş ve sayfa sınırıyla ayda en fazla 7.200 ek çağrı yapılabilir. [Supabase çalışma sınırları](https://supabase.com/docs/guides/functions/limits) aşılırsa eksik sayfalar cihazda taranır.
+`x-parts` başlığıyla tüm paket boyutları tek rezervasyona yazılır. `medfoy_scan_part` mevcut kota ve temizlik mekanizmasını kullanır. Aynı `x-part` ikinci kez işlenemez. Her paket bağımsız bir HTTP isteğiyle başlar. Sunucu paketi alınca HTTP 202 döner ve `EdgeRuntime.waitUntil` taramayı sürdürür. İstemci ekran kilidi onayını son yanıttan sonra gösterir. Paketler farklı sırada bitebilir. Tüm şifreli sonuçlar gelmeden sonuç okunamaz. İstemci her grubun özetini ve sayfa adedini doğrular.
+
+`scan` tek pakette en fazla üç, çoklu aktarımda grup başına iki sayfayı aynı anda `scan-page` işlevine yönlendirir. Her görüntü için gövde özetini ve zamanı kapsayan, bir dakika geçerli HMAC imzası gerekir. İşlev Türkçe ve İngilizce Tesseract ile metin ve koordinatları döndürür. Çoklu aktarımda belirli geçici sunucu hataları için paket başına en fazla dört ek çağrı yapılabilir. Tek paket ve her grubun toplamı en fazla 24 iç çağrıdır. Son 31 günde 300 iş için 7.200 temel ve en fazla 4.800 ek çağrı ayrılabilir. [Supabase çalışma sınırları](https://supabase.com/docs/guides/functions/limits) aşılırsa eksik sayfalar cihazda taranır.
 
 ## Güvenlik ve doğrulama
 
@@ -39,4 +41,6 @@ Dizin cihaza kaydedildiğinde temizleme isteği gönderilir. Erişim süre doldu
 
 `npm run fixtures` ile sentetik dosyaları hazırladıktan sonra üretim derlemesini 3110 portunda aç. `MEDFOY_URL=http://127.0.0.1:3110` ve `PROD=1` ile `npm run test:e2e -- hybrid.spec.ts` yerel akışı sınar. `MEDFOY_REAL_SCAN=1` eklenirse üç ek test gerçek proje bütçesini kullanır. Bunları tek işçiyle ve başka kullanıcıların işlerini etkilemeyecek bir zamanda çalıştır. Gerçek belgeleri testlere ekleme.
 
-Büyük dosya testleri için `python scripts/hybrid_fixture.py` ile 10 sayfalık sentetik PDF üret. `MEDFOY_REAL_SCAN=1` ve `MEDFOY_BIG_SCAN=1` açıkken `npm run test:e2e -- hybrid.spec.ts --grep "175 MB|Ekran kilidinde" --workers=1` iki gerçek tarama başlatır. Biri tüm sekmeler kapalıyken şifreli sonucun hazır olmasını ve sayfa içindeki resmin aranmasını doğrular. Diğeri Chrome’u dondurup ağ isteğini keser ve tarayıcı saatini ileri alarak uyku sonrasını sınar.
+Büyük dosya testleri için `python scripts/hybrid_fixture.py` ile 10 ve 100 sayfalık sentetik PDF’leri üret. `MEDFOY_REAL_SCAN=1` ve `MEDFOY_BIG_SCAN=1` açıkken `npm run test:e2e -- hybrid.spec.ts --grep "175 MB|Ekran kilidinde" --workers=1` iki gerçek tarama başlatır. Biri tüm sekmeler kapalıyken şifreli sonucun hazır olmasını ve sayfa içindeki resmin aranmasını doğrular. Diğeri Chrome’u dondurup ağ isteğini keser ve tarayıcı saatini ileri alarak uyku sonrasını sınar.
+
+`MEDFOY_REAL_SCAN=1` ile birlikte `MEDFOY_100_SCAN=1` kullanıldığında `--grep "100 görsel sayfa"` yalnızca resimlerden oluşan PDF’yi sınar. `MEDFOY_100_LARGE=1` ve `--grep "100 sayfalık büyük PDF"` ile yaklaşık 176 MB’lık karma PDF sınanır. Her test tek rezervasyon kullanır. Her sayfanın benzersiz görsel kodu, beş parçanın aktarımı, sekmeler kapalıyken sonuç alınması ve geri dönüşte son sayfadan arama doğrulanır.

@@ -184,7 +184,15 @@ function Delivery({ note }: { note: Note }) {
           : 'Sıra bekliyor'}
       </>
     )
-  if (note.transfer === 'upload') return <> · Buluta aktarılıyor</>
+  if (note.transfer === 'upload')
+    return note.prepared ? (
+      <>
+        {' '}
+        · {note.prepared}/{note.total} sayfa aktarıldı
+      </>
+    ) : (
+      <> · Buluta aktarılıyor</>
+    )
   if (note.transfer === 'accepted') return <> · Bulutta taranıyor</>
   if (note.transfer === 'quota')
     return (
@@ -195,6 +203,7 @@ function Delivery({ note }: { note: Note }) {
   if (note.transfer === 'ocr') return <> · Görseller bulutta tarandı, PDF’nin tamamı cihazda</>
   if (note.transfer === 'unavailable') return <> · Bulut işlemi tamamlanamadı · Cihazda</>
   if (note.transfer === 'syncing' && note.state === 'indexing') return <> · Cihazda tamamlanıyor</>
+  if (note.transfer === 'partial') return <> · Eksik sayfalar cihazda tamamlandı</>
   if (note.transfer === 'mixed')
     return note.size > maxBodyBytes ? (
       <> · Eksik sayfalar cihazda tamamlandı</>

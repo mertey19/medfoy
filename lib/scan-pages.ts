@@ -4,7 +4,7 @@ import { box } from './geometry'
 import { all, type Box } from './types'
 import { imageRegions, patches, reduceTexture } from './ocr'
 import {
-  framePacket,
+  groupFrames,
   maxFrames,
   maxFrameBytes,
   maxBodyBytes,
@@ -104,7 +104,12 @@ export function renderedImages(points: ArrayLike<number> | null) {
   return images
 }
 
-function encodeFrame(c: HTMLCanvasElement, spans: Span[], photographic: boolean) {
+async function encodeFrame(
+  c: HTMLCanvasElement,
+  spans: Span[],
+  photographic: boolean,
+  targetBytes: number,
+) {
   const ctx = c.getContext('2d')!
   // The native text is more precise than OCR. Mask those glyphs on the
   // temporary canvas so they cannot be counted twice or slow the scanner.
@@ -120,13 +125,22 @@ function encodeFrame(c: HTMLCanvasElement, spans: Span[], photographic: boolean)
   if (photographic) isolateLabels(data)
   else reduceTexture(data)
   ctx.putImageData(data, 0, 0)
-  return new Promise<Blob>((resolve, reject) =>
-    c.toBlob(
-      (value) => (value?.type === 'image/jpeg' ? resolve(value) : reject(new LocalScanRequired())),
-      'image/jpeg',
-      0.91,
-    ),
-  )
+  const jpeg = (quality: number) =>
+    new Promise<Blob>((resolve, reject) =>
+      c.toBlob(
+        (value) =>
+          value?.type === 'image/jpeg' ? resolve(value) : reject(new LocalScanRequired()),
+        'image/jpeg',
+        quality,
+      ),
+    )
+  // Spend unused space on later pages. Only recompress a dense image
+  // when it would take more than its share of the remaining transfer.
+  const full = await jpeg(0.91)
+  if (full.size <= targetBytes) return full
+  const medium = await jpeg(0.78)
+  if (medium.size <= targetBytes) return medium
+  return jpeg(0.65)
 }
 
 // Keep native text, source coordinates and the original PDF on this device.
@@ -172,7 +186,9 @@ export async function preparePages(
               ]
             }
             signal.throwIfAborted()
-            frame = await encodeFrame(c, layout.spans, photographic)
+            const remaining = Math.min(pdf.numPages - num + 1, maxFrames - imagesSeen + 1)
+            const targetBytes = Math.min(maxFrameBytes, (maxBodyBytes - total) / remaining)
+            frame = await encodeFrame(c, layout.spans, photographic, targetBytes)
             total += frame.size
             if (frame.size > maxFrameBytes || total > maxBodyBytes) throw new LocalScanRequired()
           }
@@ -191,6 +207,10 @@ export async function preparePages(
     if (num === 1 || num === pdf.numPages || num % Math.ceil(pdf.numPages / 80) === 0)
       await progress(num)
   }
-  if (!imagesSeen) throw new LocalScanRequired()
-  return { body: framePacket(frames), layouts }
+  if (!imagesSeen) return null
+  try {
+    return { packets: groupFrames(frames), layouts }
+  } catch {
+    throw new LocalScanRequired()
+  }
 }

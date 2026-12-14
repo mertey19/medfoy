@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { maxBatches, packetLimit } from '../supabase/functions/_shared/frames'
 import type { PDFDocumentProxy } from 'pdfjs-dist'
 import { db, digest } from './storage'
 import type { Note } from './types'
@@ -31,8 +32,14 @@ const layout = z.object({
   images: z.array(rect).max(4096),
 })
 const tokenFormat = z.string().regex(/^[a-f0-9-]{72}$/)
+const checksum = z.string().regex(/^[a-f0-9]{64}$/)
 const prepared = z.object({
-  digest: z.string().regex(/^[a-f0-9]{64}$/),
+  digest: checksum,
+  parts: z
+    .array(z.object({ digest: checksum, length: z.int().positive().max(maxPages) }))
+    .min(2)
+    .max(maxBatches)
+    .optional(),
   layouts: z.array(layout.extend({ visual: z.boolean() })).max(maxPages),
 })
 const ticket = z.object({
@@ -109,33 +116,52 @@ export async function submit(n: Note, file: Blob, pdf?: PDFDocumentProxy) {
   try {
     if (!('DecompressionStream' in window) || !supportsScan() || !navigator.onLine)
       throw Error('unsupported')
-    let body = file
+    let bodies = [file.slice(0, file.size, 'application/pdf')]
     let local: z.infer<typeof prepared> | undefined
-    if (file.size > maxBodyBytes) {
+    if (file.size > maxBodyBytes || (pdf && pdf.numPages > packetLimit)) {
       if (!pdf) throw new LocalScanRequired()
-      const packed = await preparePages(pdf, signal, (page) => progress(n, 'preparing', page))
-      body = packed.body
-      local = prepared.parse({ layouts: packed.layouts, digest: await digest(body) })
+      const scan = await preparePages(pdf, signal, (page) => progress(n, 'preparing', page))
+      if (scan) {
+        bodies = scan.packets.map(({ body }) => body)
+        const parts = []
+        for (const { body, length } of scan.packets) {
+          signal.throwIfAborted()
+          parts.push({ digest: await digest(body), length })
+        }
+        local = prepared.parse({
+          layouts: scan.layouts,
+          digest: parts[0].digest,
+          parts: parts.length > 1 ? parts : undefined,
+        })
+      } else if (file.size > maxBodyBytes) throw new LocalScanRequired()
     }
     signal.throwIfAborted()
     await progress(n, 'upload')
-    const res = await send('reserve', undefined, signal, { 'x-size': String(body.size) })
+    const sizes = bodies.map((body) => body.size)
+    const manifest: Record<string, string> = { 'x-size': String(sizes.reduce((a, b) => a + b, 0)) }
+    if (sizes.length > 1) manifest['x-parts'] = sizes.join(',')
+    const res = await send('reserve', undefined, signal, manifest)
     const token = tokenFormat.parse((await res.json()).token)
     await db.jobs.put({
       id: jobId(n.id),
       value: { token, hash: n.hash, at: Date.now(), prepared: local },
     })
-    signal.throwIfAborted()
-    const live = await db.notes.get(n.id)
-    if (!live || live.state !== 'indexing' || live.hash !== n.hash) throw Error('cancelled')
-    const accepted = await send(
-      local ? 'frames' : 'start',
-      token,
-      signal,
-      { 'x-size': String(body.size) },
-      local ? body : body.slice(0, body.size, 'application/pdf'),
-    )
-    if (accepted.status !== 202) throw Error('start')
+    let uploaded = 0
+    // Each POST is an independent root for a bounded OCR job. Acknowledging
+    // the last packet is the earliest time the user can safely lock the phone.
+    for (const [index, body] of bodies.entries()) {
+      signal.throwIfAborted()
+      const live = await db.notes.get(n.id)
+      if (!live || live.state !== 'indexing' || live.hash !== n.hash) throw Error('cancelled')
+      const headers: Record<string, string> = { 'x-size': String(body.size) }
+      if (local?.parts) headers['x-part'] = String(index + 1)
+      const accepted = await send(local ? 'frames' : 'start', token, signal, headers, body)
+      if (accepted.status !== 202) throw Error('start')
+      if (local?.parts && index + 1 < bodies.length) {
+        uploaded += local.parts[index].length
+        await progress(n, 'upload', uploaded)
+      }
+    }
     await progress(n, 'accepted')
   } catch (err) {
     await localAfterFailure(n, err)
@@ -196,6 +222,45 @@ export async function readLayout(
     .parse(output).pages
 }
 
+export async function readResult(
+  data: string,
+  token: string,
+  hash: string,
+  total: number,
+  local?: z.infer<typeof prepared>,
+) {
+  if (typeof data !== 'string' || data.length > 1_400_000) throw Error('output')
+  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode('result:' + token))
+  const key = await crypto.subtle.importKey('raw', digest, 'AES-GCM', false, ['decrypt'])
+  async function decrypt(value: string) {
+    const packed = Uint8Array.from(atob(value), (c) => c.charCodeAt(0))
+    return new Response(
+      await crypto.subtle.decrypt(
+        { name: 'AES-GCM', iv: packed.slice(0, 12) },
+        key,
+        packed.subarray(12),
+      ),
+    )
+  }
+  if (!local?.parts) return readLayout(await decrypt(data), hash, total, local)
+  const results = z.record(z.string(), z.string()).parse(JSON.parse(data))
+  if (Object.keys(results).length !== local.parts.length || local.layouts.length !== total)
+    throw Error('parts')
+  const pages = []
+  for (const [i, part] of local.parts.entries()) {
+    const value = results[String(i + 1)]
+    if (!value || pages.length + part.length > total) throw Error('part')
+    const layouts = local.layouts.slice(pages.length, pages.length + part.length)
+    const chunk = await readLayout(await decrypt(value), hash, part.length, {
+      digest: part.digest,
+      layouts,
+    })
+    pages.push(...chunk)
+  }
+  if (pages.length !== total) throw Error('incomplete')
+  return pages
+}
+
 // A screen lock can suspend timers or interrupt a status request for minutes.
 // Let the server expire the running job. A ready result remains valid for six
 // hours, even if the tab slept through the entire scan.
@@ -239,6 +304,7 @@ export async function retrieve(n: Note, total: number) {
   try {
     const job = await current(n.id)
     if (!job || job.hash !== n.hash || total > maxPages) throw Error('missing')
+    if (n.transfer === 'upload' && job.prepared?.parts) throw new LocalScanRequired()
     const { signal } = controller
     let attempts = 0
     while (attempts < 34 && Date.now() - job.at < resultLifetime + 10 * 60_000) {
@@ -247,21 +313,9 @@ export async function retrieve(n: Note, total: number) {
       const res = await status(job.token, signal)
       if (res.status === 200) {
         const { data } = await res.json()
-        if (typeof data !== 'string' || data.length > 1_400_000) throw Error('output')
-        const packed = Uint8Array.from(atob(data), (c) => c.charCodeAt(0))
-        const digest = await crypto.subtle.digest(
-          'SHA-256',
-          new TextEncoder().encode('result:' + job.token),
-        )
-        const key = await crypto.subtle.importKey('raw', digest, 'AES-GCM', false, ['decrypt'])
-        const decoded = await crypto.subtle.decrypt(
-          { name: 'AES-GCM', iv: packed.slice(0, 12) },
-          key,
-          packed.subarray(12),
-        )
-        const pages = await readLayout(new Response(decoded), n.hash, total, job.prepared)
+        const pages = await readResult(data, job.token, n.hash, total, job.prepared)
         await progress(n, 'syncing')
-        return pages
+        return { pages, ocr: !!job.prepared }
       }
       if (res.status !== 202) throw Error('job')
       if (!attempts && n.transfer === 'upload') await progress(n, 'accepted')

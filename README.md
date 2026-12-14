@@ -46,7 +46,7 @@ Birden fazla dosya seçtiğinde kayıt bitene kadar sekmeyi açık tut. Tarama s
 
 Cihazda tarama sırasında tarayıcı kapanırsa ya da cihaz uykuya geçerse işlem kesilebilir. MedFöy’ü aynı tarayıcı profilinde yeniden açtığında kaydedilmiş belgelerin eksik sayfaları otomatik işlenir. Kendin duraklattığın belgeler için **Devam et** düğmesini kullan.
 
-Canlı sitede **Arka planda PDF tara** ile 200 MB’a kadar PDF seçebilirsin. 32 MB’a kadar dosyalarda Supabase PDF’nin metnini tarar. Daha büyük dosyalarda orijinal cihazında kalır. MedFöy, yazı tanıma için en fazla 24 sayfanın sıkıştırılmış görüntülerini gönderir. **Aktarım tamamlandı** mesajı göründüğünde ekranı kilitleyebilir veya tarayıcıyı kapatabilirsin. Sonucu almak için 6 saat içinde aynı tarayıcıya dön. [Kota ve gizlilik ayrıntılarını oku](docs/kullanim.md#arka-planda-pdf-tarama).
+Canlı sitede **Arka planda PDF tara** ile 200 MB’a kadar PDF seçebilirsin. MedFöy, 100 görsel sayfaya kadar yazı tanımayı arka planda sürdürebilir. Aktarımın toplam boyutu en fazla 32 MB’tır. Hazırlık ve yükleme sırasında sekmeyi açık tut. **Aktarım tamamlandı** mesajı göründüğünde ekranı kilitleyebilir veya tarayıcıyı kapatabilirsin. Sonucu almak için 6 saat içinde aynı tarayıcıya dön. [Kota ve gizlilik ayrıntılarını oku](docs/kullanim.md#arka-planda-pdf-tarama).
 
 Varsayılan arayüzde [sınıf paylaşımı](docs/kullanim.md#sınıf-paylaşımı) ve [Claude açıklamaları](docs/kullanim.md#claude-ile-açıklama) kapalıdır. Kendi sunucunda her birini ayrı ayrı açabilirsin.
 

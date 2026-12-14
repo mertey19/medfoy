@@ -1,13 +1,18 @@
 // MF01 + page count + one length per page, followed by the JPEGs in page order.
 // A zero length means that the PDF already provides the entire text layer.
 export const maxBodyBytes = 32_000_000
-export const maxFrames = 24
+// Older clients use one packet of up to 24 images. Larger jobs send up to
+// five independently scheduled batches of 20, leaving room for transient retries.
+export const packetLimit = 24
+export const batchSize = 20
+export const maxBatches = 5
+export const maxFrames = batchSize * maxBatches
 export const maxFrameBytes = 3_000_000
 export const pageLimit = 2000
 const magic = 0x4d463031
 
 export function framePacket(images: (Blob | null)[]) {
-  if (!images.length || images.length > pageLimit || images.filter(Boolean).length > maxFrames)
+  if (!images.length || images.length > pageLimit || images.filter(Boolean).length > packetLimit)
     throw Error('pages')
   const head = new DataView(new ArrayBuffer(8 + 4 * images.length))
   head.setUint32(0, magic)
@@ -22,6 +27,36 @@ export function framePacket(images: (Blob | null)[]) {
   const body = new Blob(parts, { type: 'application/octet-stream' })
   if (body.size > maxBodyBytes || parts.length === 1) throw Error('packet')
   return body
+}
+
+// Keep zero-length text pages with their neighbours, so joining results
+// preserves the original page numbers regardless of the order jobs finish.
+export function groupFrames(frames: (Blob | null)[]) {
+  const count = frames.filter(Boolean).length
+  if (!count || count > maxFrames || frames.length > pageLimit) throw Error('pages')
+  const packets: { body: Blob; length: number }[] = []
+  let start = 0,
+    seen = 0,
+    bytes = 0
+  const push = (end: number) => {
+    const body = framePacket(frames.slice(start, end))
+    bytes += body.size
+    if (bytes > maxBodyBytes) throw Error('total')
+    packets.push({ body, length: end - start })
+    start = end
+  }
+  if (count > packetLimit) {
+    for (const [i, frame] of frames.entries()) {
+      if (!frame) continue
+      if (seen === batchSize) {
+        push(i)
+        seen = 0
+      }
+      seen++
+    }
+  }
+  push(frames.length)
+  return packets
 }
 
 export function unpackFrames(data: Uint8Array<ArrayBuffer>) {
@@ -39,7 +74,7 @@ export function unpackFrames(data: Uint8Array<ArrayBuffer>) {
       frames.push(null)
       continue
     }
-    if (++images > maxFrames || size > maxFrameBytes || offset + size > data.length)
+    if (++images > packetLimit || size > maxFrameBytes || offset + size > data.length)
       throw Error('size')
     frames.push(data.subarray(offset, offset + size))
     offset += size

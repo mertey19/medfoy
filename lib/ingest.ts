@@ -4,7 +4,7 @@ import { identify, openPdf } from './pdf'
 import { createAnalyzer } from './analyze'
 import { regions } from './regions'
 import { submit, retrieve, releaseRemote } from './remote-scan'
-import { maxBodyBytes, maxPdfBytes } from './scan-limits'
+import { maxPdfBytes } from './scan-limits'
 
 type Job = { note: Note; only?: number; prepare?: boolean }
 const waiting: Job[] = []
@@ -136,7 +136,8 @@ async function indexDocument({ note, only, prepare }: Job) {
         pdf = null
       }
     }
-    const layouts = !only && latest.kind === 'pdf' ? await retrieve(source, total) : undefined
+    const remote = !only && latest.kind === 'pdf' ? await retrieve(source, total) : undefined
+    const layouts = remote?.pages
     if (!pdf && latest.kind === 'pdf' && !layouts?.every(Boolean)) pdf = await openPdf(blob)
     const analyze = createAnalyzer(latest, pdf, blob)
     for (let page = only ?? 1; page <= (only ?? total); page++) {
@@ -173,11 +174,13 @@ async function indexDocument({ note, only, prepare }: Job) {
         .and((n) => n.hash === note.hash && n.state === 'ready')
         .modify({
           transfer: layouts.every(Boolean)
-            ? latest.size > maxBodyBytes
+            ? remote?.ocr
               ? 'ocr'
               : 'synced'
             : layouts.some(Boolean)
-              ? 'mixed'
+              ? remote?.ocr
+                ? 'partial'
+                : 'mixed'
               : 'visual',
         })
       await releaseRemote(note.id)
@@ -231,16 +234,8 @@ export async function addNote(
         }
     try {
       const requested = background && !same && !exam && !replace && !restoreId && n.kind === 'pdf'
-      if (requested && file.size > maxBodyBytes) {
-        n.transfer = file.size <= maxPdfBytes ? 'preparing' : 'large'
-        await db.notes.put(n)
-      } else if (requested) {
-        // Finish uploads independently of the memory-bounded local PDF reader queue.
-        await exclusive('index:' + n.id, async () => {
-          await db.notes.put({ ...n, transfer: 'upload' })
-          await submit(n, file)
-        })
-      } else await db.notes.put(n)
+      if (requested) n.transfer = file.size <= maxPdfBytes ? 'preparing' : 'large'
+      await db.notes.put(n)
     } catch (err) {
       if (!(await db.notes.where('hash').equals(hash).count())) await discard(n)
       throw err

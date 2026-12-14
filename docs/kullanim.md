@@ -19,11 +19,12 @@ OCR bir satırı yanlış okuduğunda kaynak kesitindeki etiket simgesinden metn
 
 | Seçilen PDF | Supabase’e ne gider? | Cihazda ne yapılır? |
 | --- | --- | --- |
-| 32 MB ve altı | Metin taraması için PDF’nin bir kopyası | Resimli sayfalarda yazı tanıma |
-| 32 MB üzeri, en fazla 200 MB | Sadece yazı tanıma gereken sayfaların sıkıştırılmış görüntüleri | PDF metni ve sayfa konumları çıkarılır. Asıl dosya cihazda kalır. |
+| 32 MB ve altı, en fazla 24 sayfa | Metin taraması için PDF’nin bir kopyası | Resimli sayfalarda yazı tanıma |
+| 32 MB ve altı, 24 sayfadan uzun ve yalnızca metin içeren belge | Metin taraması için PDF’nin bir kopyası | Sonuç ve sayfa konumları kontrol edilir. |
+| 24 sayfadan uzun görselli PDF veya 32 MB üzeri PDF, en fazla 200 MB | Sadece yazı tanıma gereken sayfaların sıkıştırılmış görüntüleri | PDF metni ve sayfa konumları çıkarılır. Asıl dosya cihazda kalır. |
 | 200 MB üzeri | İçerik gönderilmez. | Tüm tarama |
 
-Büyük PDF’lerde **24 görsel sayfa**, toplam **32 MB aktarım** ve **2.000 PDF sayfası** sınırı vardır. Bir sayfadaki birden fazla görsel tek sayfa sayılır. Sınırlara sığmayan belge kesilmeden cihazda taranır. Görsel taraması gerekmeyen büyük PDF’ler de yerelde işlenir. Fotoğraflardaki ince veya düşük kontrastlı yazılar gözden kaçabilir. Orijinal sayfayı açarak kontrol edebilirsin. Görüntüler kişisel bilgi içerebilir.
+Arka plan taramasında belge başına **100 görsel sayfa**, toplam **32 MB aktarım** ve **2.000 PDF sayfası** sınırı vardır. Örneğin 100 sayfalık bir tarama beş grup halinde aktarılır ve tek iş sayılır. İlk grup yüklenince tarama başlar. Son grup kabul edilince ekranı kilitleyebilirsin. Bir sayfadaki birden fazla görsel tek sayfa sayılır. Sınırlara sığmayan belge kesilmeden cihazda taranır. Görsel taraması gerekmeyen 32 MB üzerindeki PDF’ler de yerelde işlenir. Fotoğraflardaki ince veya düşük kontrastlı yazılar gözden kaçabilir. Orijinal sayfayı açarak kontrol edebilirsin. Görüntüler kişisel bilgi içerebilir.
 
 Ücretsiz kota dolmak üzereyse veya kapasite kontrolü yapılamıyorsa cihazda işlemeye geçilir. Cihazda kalan işler tarayıcı kapalıyken bekler. Bulut işlemini duraklatırsan uzak sonuç iptal edilir. **Devam et** cihazda çalışır. Daha önce eklediğin belgeler kendiliğinden buluta gönderilmez.
 

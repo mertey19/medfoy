@@ -3,6 +3,8 @@ import assert from 'node:assert/strict'
 import { gzipSync } from 'node:zlib'
 import {
   framePacket,
+  groupFrames,
+  packetLimit,
   unpackFrames,
   frameSize,
   maxFrames,
@@ -10,7 +12,7 @@ import {
   pageLimit,
 } from '../supabase/functions/_shared/frames'
 import { renderedImages } from '../lib/scan-pages'
-import { readLayout } from '../lib/remote-scan'
+import { readLayout, readResult } from '../lib/remote-scan'
 
 const layout = {
   width: 600,
@@ -51,14 +53,14 @@ test('Görsel paketi yalnızca taranacak sayfaları taşır ve sıralarını kor
   bytes[0] = 0
   assert.throws(() => unpackFrames(bytes))
   assert.throws(() => framePacket([null]))
-  assert.throws(() => framePacket(Array(maxFrames + 1).fill(frame)))
+  assert.throws(() => framePacket(Array(packetLimit + 1).fill(frame)))
   assert.throws(() => framePacket([frame, ...Array(pageLimit).fill(null)]))
   assert.throws(() => framePacket([new Blob([new Uint8Array(maxFrameBytes + 1)])]))
-  const oversized = new Uint8Array(8 + 5 * (maxFrames + 1))
+  const oversized = new Uint8Array(8 + 5 * (packetLimit + 1))
   const view = new DataView(oversized.buffer)
   view.setUint32(0, 0x4d463031)
-  view.setUint32(4, maxFrames + 1)
-  for (let i = 0; i <= maxFrames; i++) view.setUint32(8 + i * 4, 1)
+  view.setUint32(4, packetLimit + 1)
+  for (let i = 0; i <= packetLimit; i++) view.setUint32(8 + i * 4, 1)
   assert.throws(() => unpackFrames(oversized))
 })
 test('JPEG boyutu, eksik başlık ve aşırı piksel alanı OCR öncesinde denetlenir', () => {
@@ -109,4 +111,80 @@ test('Tek geçişte döndürülmüş görsellerin dördüncü köşesi ve sayfa 
     { x: 0.5, y: 0, width: 0.5, height: 0.75 },
   ])
   assert.deepEqual(renderedImages([0, 1, 2]), [])
+})
+
+test('100 görsel tek belge olarak beş pakete ayrılır, metin sayfalarının konumu değişmez', async () => {
+  const images = Array.from({ length: maxFrames }, (_, i) => new Blob([new Uint8Array([i + 1])]))
+  const frames = [null, ...images.slice(0, 20), null, ...images.slice(20), null]
+  const packets = groupFrames(frames)
+  assert.deepEqual(
+    packets.map((p) => p.length),
+    [22, 20, 20, 20, 21],
+  )
+  const restored = []
+  for (const { body } of packets) {
+    const group = unpackFrames(new Uint8Array(await body.arrayBuffer()))
+    assert.equal(group.filter(Boolean).length, 20)
+    restored.push(...group.map((b) => b?.[0] ?? null))
+  }
+  assert.deepEqual(restored, [
+    null,
+    ...Array.from({ length: 20 }, (_, i) => i + 1),
+    null,
+    ...Array.from({ length: 80 }, (_, i) => i + 21),
+    null,
+  ])
+  assert.deepEqual(
+    groupFrames(images.slice(0, 24)).map((p) => p.length),
+    [24],
+  )
+  assert.deepEqual(
+    groupFrames(images.slice(0, 25)).map((p) => p.length),
+    [20, 5],
+  )
+  assert.throws(() => groupFrames([...images, images[0]]))
+  const large = new Blob([new Uint8Array(330_000)])
+  assert.throws(() => groupFrames(Array(100).fill(large)))
+})
+test('Şifreli gruplar yalnızca doğru özette ve doğru sayfa sayısında birleşir', async () => {
+  const token = crypto.randomUUID() + crypto.randomUUID()
+  const key = await crypto.subtle.importKey(
+    'raw',
+    await crypto.subtle.digest('SHA-256', new TextEncoder().encode('result:' + token)),
+    'AES-GCM',
+    false,
+    ['encrypt'],
+  )
+  const parts = [
+    { length: 1, digest: 'a'.repeat(64) },
+    { length: 2, digest: 'b'.repeat(64) },
+  ]
+  async function encrypt(index: number, recognized: unknown[]) {
+    const iv = crypto.getRandomValues(new Uint8Array(12))
+    const msg = gzipSync(JSON.stringify({ hash: parts[index].digest, recognized }))
+    const buf = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, new Uint8Array(msg))
+    return Buffer.concat([iv, new Uint8Array(buf)]).toString('base64')
+  }
+  const lines = ['ilk', 'son'].map((text) => ({
+    text,
+    confidence: 88,
+    r: { x: 0.3, y: 0.4, width: 0.2, height: 0.1 },
+  }))
+  const first = await encrypt(0, [[lines[0]]])
+  const last = await encrypt(1, [null, [lines[1]]])
+  const local = {
+    parts,
+    digest: parts[0].digest,
+    layouts: Array.from({ length: 3 }, () => ({ ...layout, visual: true })),
+  }
+  const read = (data: unknown) => readResult(JSON.stringify(data), token, 'source', 3, local)
+  const pages = await read({ 2: last, 1: first })
+  assert.deepEqual(
+    pages.map((p) => p?.spans.at(-1)?.text),
+    ['ilk', undefined, 'son'],
+  )
+  await assert.rejects(read({ 1: first }))
+  await assert.rejects(read({ 1: last, 2: first }))
+  await assert.rejects(read({ 1: first, 2: last.slice(3) }))
+  await assert.rejects(read({ 1: first, 3: last }))
 })
