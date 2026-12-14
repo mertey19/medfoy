@@ -14,7 +14,7 @@ OCR bir satırı yanlış okuduğunda kaynak kesitindeki etiket simgesinden metn
 
 1. Yeni bir PDF için **Arka planda PDF tara** veya **Bulutta tara** seçeneğine dokun. Özel belgeleri ve hasta bilgilerini gönderme.
 2. **PDF seç ve gönder** ile dosyaları seç. Her PDF önce cihazına kaydedilir. MedFöy kapasite kontrolü için yalnızca aktarım boyutunu bildirir. Yer ayrılmadan içeriği göndermez.
-3. Hazırlık ve aktarım sırasında ekranı açık tut. **Aktarım tamamlandı** mesajından sonra ekranı kilitleyebilir veya tarayıcıyı kapatabilirsin. Birden çok dosya seçtiysen her birinin durumunu Kütüphane’den kontrol et. Sıradaki dosyalar için de aktarımın bitmesini bekle.
+3. Kayıt ve hazırlık sırasında ekranı açık tut. Üstte **Arka planda yükleniyor** yazınca tarayıcı aktarımı devralmıştır. Ekranı kilitlesen veya sekmeyi kapatsan bile yükleme sürebilir. Bu mesaj görünmezse **Aktarım tamamlandı** yazısını bekle. Birden çok PDF seçtiysen sırada bekleyen veya hazırlanan belge kalmadığını kontrol et.
 4. Sonucu almak için 6 saat içinde aynı cihaz ve tarayıcı profiline dön. MedFöy şifreli sonucu açar, özeti ve sayfa sayısını kontrol eder, arama dizinini cihazında tamamlar. Sonuç alınamazsa veya bir sayfa sunucuda işlenemezse o bölümü özgün dosyadan tarar. PDF’yi tekrar göndermez.
 
 | Seçilen PDF | Supabase’e ne gider? | Cihazda ne yapılır? |
@@ -24,7 +24,9 @@ OCR bir satırı yanlış okuduğunda kaynak kesitindeki etiket simgesinden metn
 | 24 sayfadan uzun görselli PDF veya 32 MB üzeri PDF, en fazla 200 MB | Sadece yazı tanıma gereken sayfaların sıkıştırılmış görüntüleri | PDF metni ve sayfa konumları çıkarılır. Asıl dosya cihazda kalır. |
 | 200 MB üzeri | İçerik gönderilmez. | Tüm tarama |
 
-Arka plan taramasında belge başına **100 görsel sayfa**, toplam **32 MB aktarım** ve **2.000 PDF sayfası** sınırı vardır. Örneğin 100 sayfalık bir tarama beş grup halinde aktarılır ve tek iş sayılır. İlk grup yüklenince tarama başlar. Son grup kabul edilince ekranı kilitleyebilirsin. Bir sayfadaki birden fazla görsel tek sayfa sayılır. Sınırlara sığmayan belge kesilmeden cihazda taranır. Görsel taraması gerekmeyen 32 MB üzerindeki PDF’ler de yerelde işlenir. Fotoğraflardaki ince veya düşük kontrastlı yazılar gözden kaçabilir. Orijinal sayfayı açarak kontrol edebilirsin. Görüntüler kişisel bilgi içerebilir.
+Arka plan taramasında belge başına **100 görsel sayfa**, toplam **32 MB aktarım** ve **2.000 PDF sayfası** sınırı vardır. Örneğin 100 sayfalık bir tarama beş grup halinde aktarılır ve tek iş sayılır. İlk grup yüklenince tarama başlar. Son grup kabul edilince **Aktarım tamamlandı** mesajı görünür. Bundan sonra sunucu tarayıcıdan bağımsız çalışır. Bir sayfadaki birden fazla görsel tek sayfa sayılır. Sınırlara sığmayan belge kesilmeden cihazda taranır. Görsel taraması gerekmeyen 32 MB üzerindeki PDF’ler de yerelde işlenir. Fotoğraflardaki ince veya düşük kontrastlı yazılar gözden kaçabilir. Orijinal sayfayı açarak kontrol edebilirsin. Görüntüler kişisel bilgi içerebilir.
+
+Telefonun güç tasarrufu, tarayıcının kapatılması veya bağlantı kaybı, son grup ulaşmadan yüklemeyi kesebilir. Böyle bir durumda MedFöy geri döndüğünde taramayı yerel kopyadan tamamlar. Yeniden yükleme yapmaz. Aktarım sürerken iptal etmek için belgenin yanındaki **Duraklat** düğmesine dokun.
 
 Ücretsiz kota dolmak üzereyse veya kapasite kontrolü yapılamıyorsa cihazda işlemeye geçilir. Cihazda kalan işler tarayıcı kapalıyken bekler. Bulut işlemini duraklatırsan uzak sonuç iptal edilir. **Devam et** cihazda çalışır. Daha önce eklediğin belgeler kendiliğinden buluta gönderilmez.
 

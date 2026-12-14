@@ -13,7 +13,16 @@ import {
   maxResultBytes,
   resultLifetime,
 } from './scan-limits'
-import { scanService, supportsScan } from './features'
+import { supportsScan } from './features'
+import {
+  CapacityError,
+  jobId,
+  send,
+  tokenPattern,
+  upload,
+  uploadLock,
+  type Upload,
+} from './scan-upload'
 
 const unit = z.number().min(0).max(1)
 const rect = z
@@ -31,7 +40,7 @@ const layout = z.object({
   spans: z.array(span).max(50000),
   images: z.array(rect).max(4096),
 })
-const tokenFormat = z.string().regex(/^[a-f0-9-]{72}$/)
+const tokenFormat = z.string().regex(tokenPattern)
 const checksum = z.string().regex(/^[a-f0-9]{64}$/)
 const prepared = z.object({
   digest: checksum,
@@ -49,34 +58,7 @@ const ticket = z.object({
   prepared: prepared.optional(),
 })
 const controllers = new Map<string, AbortController>()
-const jobId = (id: string) => 'scan:' + id
 type Stage = NonNullable<Note['transfer']>
-class CapacityError extends Error {}
-
-async function send(
-  path: string,
-  token?: string,
-  signal?: AbortSignal,
-  headers: Record<string, string> = {},
-  body?: Blob,
-) {
-  if (!supportsScan() || !navigator.onLine) throw Error('offline')
-  const timeout = AbortSignal.timeout(body ? 120000 : 16000)
-  const response = await fetch(scanService + '/' + path, {
-    method: 'POST',
-    headers: token ? { 'x-scan': token, ...headers } : headers,
-    body,
-    cache: 'no-store',
-    credentials: 'omit',
-    referrerPolicy: 'no-referrer',
-    redirect: 'error',
-    signal: signal ? AbortSignal.any([timeout, signal]) : timeout,
-  })
-  if (response.status === 429) throw new CapacityError()
-  if (!response.ok) throw Error('scan')
-  return response
-}
-
 async function progress(n: Note, transfer: Stage, count?: number) {
   const ok = await db.notes
     .where('id')
@@ -90,9 +72,18 @@ async function current(id: string) {
 }
 export async function releaseRemote(id: string) {
   controllers.get(id)?.abort()
-  const active = await current(id)
-  await db.jobs.delete(jobId(id))
-  if (active) void send('cancel', active.token).catch(() => {})
+  try {
+    navigator.serviceWorker?.controller?.postMessage({ type: 'medfoy:cancel', id })
+  } catch {
+    // A replaced worker still checks the saved state before each packet.
+  }
+  const token = await db.transaction('rw', db.jobs, async () => {
+    const job = await db.jobs.get(jobId(id))
+    if (!job) return
+    await db.jobs.delete(job.id)
+    return z.object({ token: tokenFormat }).safeParse(job.value).data?.token
+  })
+  if (token) void send('cancel', token).catch(() => {})
 }
 
 async function localAfterFailure(n: Note, err: unknown) {
@@ -105,6 +96,40 @@ async function localAfterFailure(n: Note, err: unknown) {
         ? 'local'
         : 'unavailable',
   ).catch(() => {})
+}
+
+// On first visit the offline shell may still be installing. If the worker
+// is absent or older, the page can claim the same one-time upload instead.
+async function handOff(request: Upload, signal: AbortSignal) {
+  if (!navigator.locks || !navigator.serviceWorker) return upload(request, signal)
+  const workers = navigator.serviceWorker
+  if (!workers.controller && process.env.NODE_ENV === 'production') {
+    await Promise.race([
+      workers.ready.catch(() => undefined),
+      new Promise((resolve) => setTimeout(resolve, 1500)),
+    ])
+  }
+  const worker = workers.controller
+  if (worker && !signal.aborted) {
+    const { port1, port2 } = new MessageChannel()
+    await new Promise<void>((resolve) => {
+      const finish = () => {
+        clearTimeout(timer)
+        port1.close()
+        resolve()
+      }
+      const timer = setTimeout(finish, 1500)
+      port1.onmessage = finish
+      try {
+        worker.postMessage(request, [port2])
+      } catch {
+        finish()
+      }
+    })
+  }
+  // Acknowledgement means the worker already holds this lock. Wait for
+  // the final 202 before polling. A timeout never authorizes a second POST.
+  await navigator.locks.request(uploadLock(request.id), { signal }, () => upload(request, signal))
 }
 
 // Only called from an explicit file picker, never from restore/reload or a saved preference.
@@ -135,36 +160,18 @@ export async function submit(n: Note, file: Blob, pdf?: PDFDocumentProxy) {
         })
       } else if (file.size > maxBodyBytes) throw new LocalScanRequired()
     }
-    signal.throwIfAborted()
-    await progress(n, 'upload')
-    const sizes = bodies.map((body) => body.size)
-    const manifest: Record<string, string> = { 'x-size': String(sizes.reduce((a, b) => a + b, 0)) }
-    if (sizes.length > 1) manifest['x-parts'] = sizes.join(',')
-    const res = await send('reserve', undefined, signal, manifest)
-    const token = tokenFormat.parse((await res.json()).token)
-    await db.jobs.put({
-      id: jobId(n.id),
-      value: { token, hash: n.hash, at: Date.now(), prepared: local },
-    })
-    let uploaded = 0
-    // Each POST is an independent root for a bounded OCR job. Acknowledging
-    // the last packet is the earliest time the user can safely lock the phone.
-    for (const [index, body] of bodies.entries()) {
+    const uploadId = crypto.randomUUID()
+    await db.transaction('rw', db.notes, db.jobs, async () => {
       signal.throwIfAborted()
-      const live = await db.notes.get(n.id)
-      if (!live || live.state !== 'indexing' || live.hash !== n.hash) throw Error('cancelled')
-      const headers: Record<string, string> = { 'x-size': String(body.size) }
-      if (local?.parts) headers['x-part'] = String(index + 1)
-      const accepted = await send(local ? 'frames' : 'start', token, signal, headers, body)
-      if (accepted.status !== 202) throw Error('start')
-      if (local?.parts && index + 1 < bodies.length) {
-        uploaded += local.parts[index].length
-        await progress(n, 'upload', uploaded)
-      }
-    }
-    await progress(n, 'accepted')
+      await progress(n, 'upload')
+      await db.jobs.put({
+        id: jobId(n.id),
+        value: { uploadId, hash: n.hash, at: Date.now(), prepared: local },
+      })
+    })
+    await handOff({ type: 'medfoy:upload', id: n.id, uploadId, bodies }, signal)
   } catch (err) {
-    await localAfterFailure(n, err)
+    if (!signal.aborted) await localAfterFailure(n, err)
   } finally {
     controllers.delete(n.id)
   }
@@ -294,6 +301,17 @@ async function status(token: string, signal: AbortSignal) {
 }
 
 export async function retrieve(n: Note, total: number) {
+  if ((n.transfer === 'background' || n.transfer === 'upload') && navigator.locks) {
+    // The original tab may have gone away before the last acknowledgement.
+    // Wait for its worker, then use the persisted outcome without resending.
+    const live = await navigator.locks.request(uploadLock(n.id), () => db.notes.get(n.id))
+    if (!live || live.state !== 'indexing' || live.hash !== n.hash) return
+    n = live
+    if (n.transfer === 'background') {
+      await localAfterFailure(n, new LocalScanRequired())
+      return
+    }
+  }
   if (n.transfer === 'preparing') {
     await progress(n, 'local')
     return
@@ -326,7 +344,7 @@ export async function retrieve(n: Note, total: number) {
     }
     throw Error('expired')
   } catch (err) {
-    await localAfterFailure(n, err)
+    if (!controller.signal.aborted) await localAfterFailure(n, err)
   } finally {
     controllers.delete(n.id)
   }

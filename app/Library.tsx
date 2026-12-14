@@ -170,7 +170,12 @@ export function Progress({ note }: { note: Note }) {
   )
 }
 function isTransferring(note: Note) {
-  return note.transfer === 'preparing' || note.transfer === 'upload' || note.transfer === 'accepted'
+  return (
+    note.transfer === 'preparing' ||
+    note.transfer === 'upload' ||
+    note.transfer === 'background' ||
+    note.transfer === 'accepted'
+  )
 }
 function Delivery({ note }: { note: Note }) {
   if (note.store === 'missing' || note.kind !== 'pdf') return null
@@ -184,14 +189,14 @@ function Delivery({ note }: { note: Note }) {
           : 'Sıra bekliyor'}
       </>
     )
-  if (note.transfer === 'upload')
+  if (note.transfer === 'upload' || note.transfer === 'background')
     return note.prepared ? (
       <>
         {' '}
         · {note.prepared}/{note.total} sayfa aktarıldı
       </>
     ) : (
-      <> · Buluta aktarılıyor</>
+      <> · {note.transfer === 'background' ? 'Arka planda yükleniyor' : 'Buluta aktarılıyor'}</>
     )
   if (note.transfer === 'accepted') return <> · Bulutta taranıyor</>
   if (note.transfer === 'quota')

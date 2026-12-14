@@ -28,7 +28,7 @@ test.describe('Hibrit tarama', () => {
 
   test('Yalnızca cihazda tara seçimi dışarıya istek göndermez', async ({ page }) => {
     const requests: string[] = []
-    page.on('request', (req) => {
+    page.context().on('request', (req) => {
       if (req.url().startsWith(scanService)) requests.push(req.url())
     })
     await openScan(page)
@@ -41,7 +41,7 @@ test.describe('Hibrit tarama', () => {
 
   test('Kota sunucusuna erişilemiyorsa ilk ve son sayfa cihazda aranır', async ({ page }) => {
     const remote: string[] = []
-    await page.route(scanService + '/**', async (route) => {
+    await page.context().route(scanService + '/**', async (route) => {
       remote.push(new URL(route.request().url()).pathname.split('/').at(-1)!)
       await route.abort('internetdisconnected')
     })
@@ -82,7 +82,7 @@ test.describe('Hibrit tarama', () => {
   }) => {
     test.skip(process.env.MEDFOY_BIG_SCAN !== '1', 'python scripts/hybrid_fixture.py gerekli')
     const requests: string[] = []
-    await page.route(scanService + '/**', async (route) => {
+    await page.context().route(scanService + '/**', async (route) => {
       requests.push(route.request().url())
       await route.abort('internetdisconnected')
     })
@@ -274,7 +274,7 @@ test.describe('Hibrit tarama', () => {
       const session = await page.context().newCDPSession(page)
       let uploads = 0
       let checks = 0
-      page.on('request', (req) => {
+      page.context().on('request', (req) => {
         if (req.method() === 'POST' && req.url() === scanService + '/frames') uploads++
       })
       await page.route(scanService + '/status', async (route) => {
@@ -354,7 +354,7 @@ test.describe('Hibrit tarama', () => {
         for (const response of reservations)
           if (response.status() === 201) ids.push((await response.json()).token)
         expect(reservations.map((x) => x.status()).sort()).toEqual([201, 201, 201, 429])
-        page.on('request', (r) => {
+        page.context().on('request', (r) => {
           if (r.url().startsWith(scanService)) sent.push(r.url())
         })
         await openScan(page)

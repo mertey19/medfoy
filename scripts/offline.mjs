@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto'
+import { build } from 'esbuild'
 import { readdirSync, readFileSync, writeFileSync, statSync } from 'node:fs'
 const paths = ['/', '/icon.svg', '/favicon.ico', '/apple-icon.png', '/manifest.webmanifest']
 function add(root, prefix) {
@@ -21,6 +22,17 @@ add('public/icons', '/icons/')
 // Next can keep BUILD_ID constant across deployments. Install each shell in
 // isolation so a partial download cannot overwrite the current offline app.
 const shellKey = 'medfoy-shell-' + randomUUID()
+const upload = await build({
+  entryPoints: ['workers/upload.ts'],
+  bundle: true,
+  write: false,
+  format: 'iife',
+  platform: 'browser',
+  target: 'es2022',
+  // The worker has no Node process or Next.js environment substitutions.
+  define: { 'process.env': '{}' },
+  minify: true,
+})
 writeFileSync(
   'public/sw.js',
   'const key=' +
@@ -28,6 +40,8 @@ writeFileSync(
     ',urls=' +
     JSON.stringify(paths) +
     ';\n' +
-    readFileSync('scripts/service-worker.js', 'utf8'),
+    readFileSync('scripts/service-worker.js', 'utf8') +
+    '\n;' +
+    upload.outputFiles[0].text,
 )
 console.log('Offline shell:', paths.length, 'files')

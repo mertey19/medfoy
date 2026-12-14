@@ -46,6 +46,22 @@ npm.cmd run bench
 - Edge ile çalıştırmak için `$env:BROWSER_CHANNEL="msedge"` kullan.
 - Eski profili okuma testleri [V1 örnek profili](tests/v1-profile.json) ve [V1 yedeği](tests/v1.mfy) ile çalışır. Bu dosyalar yalnızca örnek Atlas belgesini içerir. V1 profilini yeniden üreten test eski sunucuyu gerektirir.
 
+## Ekran kilitlendiğinde aktarım
+
+Üretim derlemesini `npm.cmd start -- --port 3110` ile aç. İkinci terminalde aşağıdaki komutları çalıştır.
+
+```powershell
+python scripts/hybrid_fixture.py
+$env:MEDFOY_URL="http://127.0.0.1:3110"
+$env:PROD="1"
+$env:MEDFOY_100_LARGE="1"
+npm.cmd run test:e2e -- upload.spec.ts
+```
+
+[Aktarım testleri](tests/upload.spec.ts) istekleri Playwright içinde tutar. Bulut kotası kullanmadan sekme kapanınca gönderilen PDF’yi özgün dosyayla bayt bayt karşılaştırır. Çok parçalı aktarımda ilk paketin yanıtı beklerken sekmedeki JavaScript durdurulur. Test, sekme yeniden çalışmadan diğer dört paketin gönderildiğini ve her pakette 20 görsel sayfa bulunduğunu doğrular. Duraklatma, kota reddi ve arka plan desteği olmayan tarayıcı da ayrı ayrı sınanır.
+
+Bu testler fiziksel bir telefondaki güç yönetimini veya sunucunun OCR sonucunu ölçmez. Gerçek cihazda **Arka planda yükleniyor** yazısını gördüğünde ekranı kilitle. Açtıktan sonra aynı tarayıcıda son sayfayı ara ve dosya durumundan işlemin bulutta mı cihazda mı tamamlandığını kontrol et.
+
 ## Kaynak doğruluğu
 
 [40 sorguluk test kümesinde](tests/gold.ts) beklenen sayfa ve bölge önceden tanımlanır. 13 Aralık 2026 tarihli [ölçümde](reports/tasarim/simgeler.json) kaynak bulunan 34 sorgunun tamamında doğru sayfa ve doğru bölge ilk üç sonuçtaydı. Kaynağı olmayan altı sorguda uygulama yanlış kaynak göstermedi.

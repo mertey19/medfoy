@@ -22,6 +22,7 @@ export type Note = Place & {
     | 'local'
     | 'ocr'
     | 'upload'
+    | 'background'
     | 'accepted'
     | 'synced'
     | 'large'

@@ -195,6 +195,7 @@ export default function Home() {
   const indexingCount = notes.filter((note) => note.state === 'indexing').length
   const scanAvailable = libraryRecords !== undefined && supportsScan()
   const uploading = notes.some((n) => n.state === 'indexing' && n.transfer === 'upload')
+  const backgroundUpload = notes.some((n) => n.state === 'indexing' && n.transfer === 'background')
   const preparing = notes.some((n) => n.state === 'indexing' && n.transfer === 'preparing')
   const accepted = notes.filter((n) => n.state === 'indexing' && n.transfer === 'accepted').length
   const hasIncompleteNotes = scopedNotes.some((note) => !note.total || note.ready < note.total)
@@ -620,24 +621,30 @@ export default function Home() {
                 ? 'Sayfalar arka plan taramasına hazırlanıyor'
                 : pendingImports
                   ? pendingImports + ' dosya bu cihaza kaydediliyor'
-                  : accepted
-                    ? accepted +
-                      ' PDF bulutta taranıyor' +
-                      (indexingCount > accepted
-                        ? ' · ' + (indexingCount - accepted) + ' belge cihazda'
-                        : '')
-                    : indexingCount + ' belge taranıyor'}
+                  : backgroundUpload
+                    ? 'Arka planda yükleniyor'
+                    : accepted
+                      ? accepted +
+                        ' PDF bulutta taranıyor' +
+                        (indexingCount > accepted
+                          ? ' · ' + (indexingCount - accepted) + ' belge cihazda'
+                          : '')
+                      : indexingCount + ' belge taranıyor'}
         </strong>
         <small>
-          {uploading || preparing
-            ? 'Aktarım bitene kadar ekranı kilitleme ve bu sekmeyi açık tut.'
-            : isImporting
-              ? 'Kayıt bitene kadar bu sekmeyi açık tut.'
-              : accepted === indexingCount
-                ? 'Aktarım tamamlandı. Ekranı kilitleyebilirsin. Sonucu almak için 6 saat içinde geri dön.'
-                : accepted
-                  ? 'Buluttaki tarama sekme kapalıyken de sürer. Cihazdaki tarama geri döndüğünde devam eder.'
-                  : 'Sekmeyi değiştirebilirsin. Tarayıcı taramayı duraklatırsa döndüğünde devam eder.'}
+          {preparing
+            ? 'Hazırlık sürerken ekranı ve bu sekmeyi açık tut.'
+            : uploading
+              ? 'Arka plana devredilene veya aktarım bitene kadar ekranı açık tut.'
+              : isImporting
+                ? 'Kayıt bitene kadar bu sekmeyi açık tut.'
+                : backgroundUpload
+                  ? 'Ekranı kilitleyebilirsin. Tarayıcı aktarımı keserse geri döndüğünde tarama cihazında tamamlanır.'
+                  : accepted === indexingCount
+                    ? 'Aktarım tamamlandı. Ekranı kilitleyebilirsin. Sonucu almak için 6 saat içinde geri dön.'
+                    : accepted
+                      ? 'Buluttaki tarama sekme kapalıyken de sürer. Cihazdaki tarama geri döndüğünde devam eder.'
+                      : 'Sekmeyi değiştirebilirsin. Tarayıcı taramayı duraklatırsa döndüğünde devam eder.'}
         </small>
       </div>
     </div>
@@ -1519,9 +1526,10 @@ export default function Home() {
         {dialog === 'scan' && scanAvailable && (
           <Modal title="Arka planda PDF tara" close={() => setDialog(null)}>
             <p>
-              <strong>200 MB’a kadar PDF seçebilirsin.</strong> Aktarım tamamlandığında ekranı
-              kilitleyebilir veya tarayıcıyı kapatabilirsin. Sonucu almak için 6 saat içinde geri
-              dön.
+              <strong>200 MB’a kadar PDF seçebilirsin.</strong> Hazırlık sırasında ekranı açık tut.
+              “Arka planda yükleniyor” yazınca ekranı kilitleyebilirsin. Destekleyen tarayıcılarda
+              aktarım sekme kapansa da sürebilir. Bu yazı çıkmazsa aktarımın bitmesini bekle. Sonucu
+              almak için 6 saat içinde geri dön.
             </p>
             <p>
               32 MB üzerindeki PDF’lerde ve 24 sayfayı aşan görselli belgelerde yalnızca taranacak
