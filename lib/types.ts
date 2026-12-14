@@ -67,7 +67,12 @@ export type Block = {
   corrected?: boolean
 }
 export type Scan = { key: string; documentId: string; pageNumber: number; blocks: Block[] }
-export type Hit = { block: Block; score: number; candidate: boolean }
+export type Hit = {
+  block: Block
+  score: number
+  candidate: boolean
+  match?: { kind: 'partial' | 'close' | 'lines'; words: string[] }
+}
 export type ReaderTarget = { id: string; hash: string; page: number; block?: Block }
 export type Study = {
   id: string
@@ -80,6 +85,7 @@ export type Study = {
   version?: string
   page?: number
   documentId?: string
+  candidate?: boolean
   answer?: string
 }
 export type SearchInput = {

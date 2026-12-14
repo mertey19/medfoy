@@ -63,6 +63,37 @@ async function select(page: Page, path = 'public/samples/Atlas.pdf', worker = tr
     )
 }
 
+test('İlk açılışta çevrimdışı paket beklerken de aktarım arka plana devredilir', async ({
+  page,
+  context,
+}) => {
+  const { calls, packets, release } = await receive(page, 'reserve')
+  const gate = Promise.withResolvers<void>()
+  let held = false
+  await context.route('**/runtime/models/*.wasm', async (route) => {
+    held = true
+    await gate.promise
+    await route.continue().catch(() => {})
+  })
+  try {
+    await select(page, 'public/samples/Atlas.pdf', false)
+    await expect.poll(() => held).toBe(true)
+    await expect.poll(() => calls).toEqual(['reserve'])
+    await expect(page.locator('.importStatus:visible').first()).toContainText(
+      'Arka planda yükleniyor',
+    )
+    expect(await page.evaluate(() => !!navigator.serviceWorker.controller)).toBe(false)
+    await page.close()
+    release()
+    await expect.poll(() => packets.length).toBe(1)
+    expect(packets[0].worker && packets[0].authorized).toBeTruthy()
+    expect(packets[0].body.equals(readFileSync('public/samples/Atlas.pdf'))).toBe(true)
+  } finally {
+    gate.resolve()
+    release()
+  }
+})
+
 test('Sekme kota yanıtından önce kapanınca PDF bir kere aktarılır, sonuç bulunmazsa yerelde tamamlanır', async ({
   page,
   context,

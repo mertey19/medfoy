@@ -44,7 +44,10 @@ const skip = new Set(
   ),
 )
 export function terms(s: string) {
-  return normalize(s)
+  return normalizedTerms(normalize(s))
+}
+export function normalizedTerms(text: string) {
+  return text
     .replace(/(\d)(?=[a-zμ%])/g, '$1 ')
     .replace(/%(?=\d)/g, '% ')
     .split(' ')
@@ -73,6 +76,11 @@ export function near(a: string, b: string) {
     short[i] === long[i + 1] && short[i + 1] === long[i] && short.slice(i + 2) === long.slice(i + 2)
   return changed || swapped ? 0.72 : 0
 }
+// "İzlenmesi" and "görülmesi" are verbal nouns, unlike "izlenmez" or
+// "görülmemesi". Use the same distinction in ranking and quote verification.
+export const negative =
+  /\b(degil\w*|yok\w*|(?:beklenme|gorulme|bulunma|izlenme)(?!(?:si|leri|nin|yi|ye|k)\w*\b)\w*|yanlis\w*|negatif\w*|olmaz|not|absent)\b/
+
 export function quantities(s: string) {
   return (
     normalize(s)

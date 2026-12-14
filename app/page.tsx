@@ -182,7 +182,8 @@ export default function Home() {
   )
   const { phone, panel, sheet, menuButton, closeButton, expanded, flipped, toggleMenu, closeMenu } =
     useWorkspaceLayout(!!readerNote)
-  const selectedBlock = hits[selectedHitIndex]?.block,
+  const selectedHit = hits[selectedHitIndex]
+  const selectedBlock = selectedHit?.block,
     sourceNote = notes.find(
       (note) => note.id === selectedBlock?.documentId && note.hash === selectedBlock.versionHash,
     )
@@ -460,13 +461,15 @@ export default function Home() {
     setManagedNoteId('')
     setReaderTarget({ id: note.id, hash: note.hash, page: 1 })
   }
-  function createStudyRecord(block?: Block, created = new Date().getTime()): Study {
+  function createStudyRecord(hit?: Hit, created = new Date().getTime()): Study {
+    const block = hit?.block
     return {
       id: crypto.randomUUID(),
       query: query.trim(),
       stem: searchMode === 'option' ? questionStem : '',
       mode: activeTab.storedId,
       created,
+      candidate: hit?.candidate,
       scope: scopeKey,
       source: block?.evidenceId,
       version: block?.versionHash,
@@ -534,7 +537,7 @@ export default function Home() {
         firstHit ??= extra[0]
       }
       setHasSearched(true)
-      await db.history.put(createStudyRecord(firstHit?.block))
+      await db.history.put(createStudyRecord(firstHit))
     } catch (e) {
       if (searchRequestId.current === requestId) setNotice(errorText(e))
     } finally {
@@ -564,7 +567,8 @@ export default function Home() {
       if (record.source) setNotice('Bu kaynağın özgün sürümü kütüphanede yok.')
       return
     }
-    const savedBlock = (await db.pages.get(pageKey(note.id, record.page)))?.blocks.find(
+    const savedPage = await db.pages.get(pageKey(note.id, record.page))
+    const savedBlock = savedPage?.blocks.find(
       (block) => block.evidenceId === record.source && block.versionHash === record.version,
     )
     if (requestId !== searchRequestId.current) return
@@ -572,12 +576,20 @@ export default function Home() {
       setNotice('Kaydedilen kaynak bulunamadı.')
       return
     }
+    let restored: Hit = { block: savedBlock, score: 0, candidate: !!record.candidate }
+    if (record.candidate && savedPage) {
+      const { rank } = await import('@/lib/rank')
+      if (requestId !== searchRequestId.current) return
+      const [match] = rank([savedPage], { notes: [note], query: record.query, stem: record.stem })
+      if (match?.block.evidenceId === savedBlock.evidenceId)
+        restored = { ...match, candidate: true }
+    }
     if (isReview) {
       await db.saved.update(record.id, { answer: reviewAnswer })
       if (requestId !== searchRequestId.current) return
       showSearch()
     }
-    setHits([{ block: savedBlock, score: 0, candidate: false }])
+    setHits([restored])
     setSelectedHitIndex(0)
     setHasSearched(true)
   }
@@ -629,7 +641,7 @@ export default function Home() {
                         (indexingCount > accepted
                           ? ' · ' + (indexingCount - accepted) + ' belge cihazda'
                           : '')
-                      : indexingCount + ' belge taranıyor'}
+                      : indexingCount + ' belge cihazda taranıyor'}
         </strong>
         <small>
           {preparing
@@ -644,7 +656,7 @@ export default function Home() {
                     ? 'Aktarım tamamlandı. Ekranı kilitleyebilirsin. Sonucu almak için 6 saat içinde geri dön.'
                     : accepted
                       ? 'Buluttaki tarama sekme kapalıyken de sürer. Cihazdaki tarama geri döndüğünde devam eder.'
-                      : 'Sekmeyi değiştirebilirsin. Tarayıcı taramayı duraklatırsa döndüğünde devam eder.'}
+                      : 'Chrome’dan çıkınca tarama durabilir. Geri döndüğünde kaldığın yerden sürer.'}
         </small>
       </div>
     </div>
@@ -1063,7 +1075,7 @@ export default function Home() {
                         </h2>
                         <button
                           onClick={async () => {
-                            await db.saved.add(createStudyRecord(selectedBlock))
+                            await db.saved.add(createStudyRecord(selectedHit))
                             setNotice('Yanlışlarım listesine eklendi.')
                           }}
                           disabled={isSaved}
@@ -1108,6 +1120,25 @@ export default function Home() {
                           </div>
                         ) : (
                           <>
+                            {selectedHit.match && (
+                              <p className="matchNote">
+                                <strong>
+                                  {selectedHit.match.kind === 'partial'
+                                    ? 'Kısmi eşleşme'
+                                    : selectedHit.match.kind === 'lines'
+                                      ? 'Ardışık satırlar'
+                                      : 'Benzer yazım'}
+                                </strong>
+                                {selectedHit.match.words.length > 0 && (
+                                  <span>{selectedHit.match.words.join(' · ')}</span>
+                                )}
+                                {selectedHit.match.kind === 'partial' && (
+                                  <small>
+                                    İfadenin tamamı bu kesitte geçmiyor. Bağlamı sayfada kontrol et.
+                                  </small>
+                                )}
+                              </p>
+                            )}
                             {selectedBlock.context && (
                               <p className="context">{selectedBlock.context}</p>
                             )}
@@ -1269,6 +1300,11 @@ export default function Home() {
                         <>
                           <div className="row between listTitle">
                             <h2>Belgeler</h2>
+                            {scanAvailable && (
+                              <button onClick={() => setDialog('scan')} disabled={isImporting}>
+                                <CloudUpload /> Bulutta tara
+                              </button>
+                            )}
                             <small>{notes.length} belge</small>
                           </div>
                           <NoteList

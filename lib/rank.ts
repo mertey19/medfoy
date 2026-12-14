@@ -1,10 +1,10 @@
-import { terms, normalize, near, quantities } from './terms'
+import { normalize, near, quantities, negative } from './terms'
+import { searchTerms as terms, indexedTerms, matcher, matchingWords } from './search-terms'
+import { passage, topicScores, strength as sum } from './search-passages'
 import { locationOf } from './geometry'
 import type { Scan, SearchInput, Hit } from './types'
 
 const measure = /^(\d+(\.\d+)?|mg|ml|mm|cm|g|kg|μg|mcg|dl|μl|mmol|mol|%)$/
-const minus =
-  /\b(degil\w*|yok\w*|beklenme\w*|gorulme\w*|yanlis\w*|bulunma\w*|negatif|izlenme\w*|olmaz|not|absent)\b/
 // Konum eklerini yalnızca sayfa tariflerinde ayır. Örneğin "sağ" bir terimin parçası da olabilir.
 const direction = /^(sag|sol|ust|alt|orta)(?:da|de|ta|te)?(?:ki)?$/
 
@@ -28,7 +28,7 @@ function layoutHints(phrase: string) {
     place.add(match[1])
     return false
   })
-  return { picture, table, pair, query, place: [...place] }
+  return { picture, table, pair, query: [...new Set(query)], place: [...place] }
 }
 
 function strength(q: string[], words: string[]) {
@@ -40,41 +40,65 @@ export function rank(pages: Scan[], input: SearchInput) {
   const { picture, table, pair, query, place } = layoutHints(phrase)
   const pairs = quantities(phrase)
   const stem = terms(input.stem)
-  const negated = minus.test(phrase)
+  const negated = negative.test(phrase)
   const limits = terms(phrase).filter((w) => measure.test(w))
   const prior = new Set(input.prior)
+  const metaByNote = new Map<string, number>()
   const hits: Hit[] = []
+  const match = matcher(query)
+  const textQuery = !picture && !table && !limits.length && !/\d/.test(phrase) && query.length >= 2
   for (const page of pages) {
     const note = notes.get(page.documentId)
     if (!note || note.exam) continue
-    const meta = terms([note.name, note.term, note.board, note.course].join(' '))
+    if (!metaByNote.has(note.id)) {
+      const meta = terms([note.name, note.term, note.board, note.course].join(' '))
+      metaByNote.set(note.id, strength(query, meta))
+    }
+    const blocks = page.blocks.filter(
+      (b) => b.versionHash === note.hash && b.documentId === note.id,
+    )
     const title = terms(
-      page.blocks
+      blocks
         .filter((b) => b.regionType === 'title')
         .map((b) => b.text)
         .join(' '),
     )
-    const metaScore = strength(query, meta)
-    const images = page.blocks.filter((b) => b.regionType === 'picture')
+    const metaScore = metaByNote.get(note.id) ?? 0
+    const titleScore = strength(query, title)
+    const images = blocks.filter((b) => b.regionType === 'picture')
     const stemPage = stem.length
       ? strength(
           stem,
-          page.blocks.flatMap((b) => terms(b.normalized)),
+          blocks.flatMap((b) => indexedTerms(b.normalized)),
         )
       : 0
     let best: Hit | undefined
-    for (const b of page.blocks) {
-      if (b.versionHash !== note.hash) continue
+    const lines = blocks.map((block) => {
+      const text = block.normalized || normalize(block.text)
+      const words = indexedTerms(text)
+      return { block, text, words, weights: match(words) }
+    })
+    const topics = textQuery ? topicScores(lines, query) : undefined
+    for (const [index, line] of lines.entries()) {
+      const b = line.block
       const isImage = b.regionType === 'picture',
         isRow = b.regionType === 'row' || b.regionType === 'table'
-      const body = normalize(b.text + ' ' + b.tags.join(' '))
-      const words = terms(body),
-        context = terms(b.context)
-      const main = strength(query, words),
+      const body = b.tags.length ? normalize(b.text + ' ' + b.tags.join(' ')) : line.text
+      const words = b.tags.length ? indexedTerms(body) : line.words,
+        context = b.context ? terms(b.context) : []
+      const weights = b.tags.length ? match(words) : line.weights
+      const local =
+        textQuery && query.length >= 3 && !b.tags.length && weights.some((w) => !w)
+          ? passage(lines, index)
+          : { weights, blocks: [b] }
+      const multi = local.blocks.length > 1 && sum(local.weights) >= query.length * 0.6
+      const primary = multi ? local.weights : weights
+      const main = sum(primary),
         side = strength(query, context)
+      const topic = topics?.get(b) ?? 0
       const viaStem = strength(stem, words)
       const exact = !!phrase && (' ' + body + ' ').includes(' ' + phrase + ' ')
-      const layout = normalize(locationOf(b.rects))
+      const layout = place.length ? normalize(locationOf(b.rects)) : ''
       const pos = place.filter((w) => layout.includes(w)).length
       const neighbors =
         pair &&
@@ -95,6 +119,7 @@ export function rank(pages: Scan[], input: SearchInput) {
       if (
         !exact &&
         !enough &&
+        !topic &&
         !spatialMatch &&
         !prev &&
         semantic <= 0 &&
@@ -109,8 +134,9 @@ export function rank(pages: Scan[], input: SearchInput) {
       if (!main && !side && !metaScore && !spatialMatch && !prev && !semantic && !viaStem) continue
       let score =
         main * 3 +
+        topic +
         side * 1.55 +
-        strength(query, title) * 0.45 +
+        titleScore * 0.45 +
         metaScore +
         viaStem * 1.6 +
         stemPage * 0.55
@@ -120,14 +146,19 @@ export function rank(pages: Scan[], input: SearchInput) {
       // A short follow-up often repeats no subject. Keep its explicitly linked passage
       // ahead of isolated matching words on unrelated slides.
       score += pos * 1.4 + (prev ? (query.length < 3 ? 10 : 4) : 0) + semantic
-      const polarityChanged = negated !== minus.test(body)
+      const excerpt = multi ? local.blocks.map((l) => l.text).join(' ') : b.text
+      const polarityChanged = negated !== negative.test(multi ? normalize(excerpt) : body)
       if (polarityChanged && main > 0) score -= 2.7
       if (b.confidence !== null && b.confidence < 60 && !b.corrected) score -= 0.55
       if (score <= 0 && !spatialMatch) continue
+      const incomplete = primary.some((w) => !w)
+      const similar = primary.some((w) => w > 0 && w < 0.88)
       const candidate =
-        (!exact && (main < query.length * 0.72 || !query.length || !main || polarityChanged)) ||
+        multi ||
+        (!exact && (incomplete || similar || !query.length || !main || polarityChanged)) ||
         (query.length <= 1 && pages.length > 1)
-      if (!best || best.score < score)
+      if (!best || best.score < score) {
+        const explain = !isImage && !exact && main > 0 && (multi || incomplete || similar)
         best = {
           block: neighbors
             ? {
@@ -137,10 +168,19 @@ export function rank(pages: Scan[], input: SearchInput) {
                   .flatMap((o) => o.rects)
                   .sort((a, b) => a.x - b.x),
               }
-            : b,
+            : multi
+              ? { ...b, rects: local.blocks.flatMap((line) => line.rects) }
+              : b,
           score,
           candidate,
+          match: explain
+            ? {
+                kind: incomplete ? 'partial' : multi ? 'lines' : 'close',
+                words: matchingWords(excerpt, query),
+              }
+            : undefined,
         }
+      }
     }
     if (best) hits.push(best)
   }

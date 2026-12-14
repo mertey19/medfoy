@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { terms, normalize, near, quantities } from './terms'
+import { terms, normalize, near, quantities, negative } from './terms'
 const id = z.string().regex(/^e_[1-3]$/)
 export const evidence = z.strictObject({
   id,
@@ -39,8 +39,6 @@ export const responseSchema = z.strictObject({
 })
 export type Answer = z.infer<typeof responseSchema>
 export const insufficient = 'Seçili notlarında bunu doğrulayacak yeterli bilgi bulamadım'
-const negative =
-  /\b(degil\w*|yok\w*|beklenme\w*|gorulme\w*|yanlis\w*|bulunma\w*|negatif\w*|izlenme\w*|olmaz|not|absent)\b/
 export function supports(text: string, quote: string) {
   const a = terms(text),
     b = terms(quote)

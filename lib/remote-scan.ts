@@ -58,6 +58,7 @@ const ticket = z.object({
   prepared: prepared.optional(),
 })
 const controllers = new Map<string, AbortController>()
+const uploadWorkers = new Map<string, ServiceWorker>()
 type Stage = NonNullable<Note['transfer']>
 async function progress(n: Note, transfer: Stage, count?: number) {
   const ok = await db.notes
@@ -73,7 +74,8 @@ async function current(id: string) {
 export async function releaseRemote(id: string) {
   controllers.get(id)?.abort()
   try {
-    navigator.serviceWorker?.controller?.postMessage({ type: 'medfoy:cancel', id })
+    const assigned = uploadWorkers.get(id) ?? navigator.serviceWorker?.controller
+    assigned?.postMessage({ type: 'medfoy:cancel', id })
   } catch {
     // A replaced worker still checks the saved state before each packet.
   }
@@ -98,19 +100,28 @@ async function localAfterFailure(n: Note, err: unknown) {
   ).catch(() => {})
 }
 
-// On first visit the offline shell may still be installing. If the worker
-// is absent or older, the page can claim the same one-time upload instead.
+// A first visit can spend longer downloading offline assets than preparing
+// the PDF. An installing worker can already receive a message. Only a real
+// claim in IndexedDB changes the UI to "Arka planda yükleniyor".
+async function uploadWorker(workers: ServiceWorkerContainer) {
+  if (workers.controller) return workers.controller
+  const registration = await workers.getRegistration().catch(() => undefined)
+  const available = registration?.active ?? registration?.waiting ?? registration?.installing
+  if (available) return available
+  if (process.env.NODE_ENV === 'production') {
+    const ready = await Promise.race([
+      workers.ready.catch(() => undefined),
+      new Promise<undefined>((resolve) => setTimeout(resolve, 1500)),
+    ])
+    return ready?.active ?? workers.controller
+  }
+}
+
 async function handOff(request: Upload, signal: AbortSignal) {
   if (!navigator.locks || !navigator.serviceWorker) return upload(request, signal)
-  const workers = navigator.serviceWorker
-  if (!workers.controller && process.env.NODE_ENV === 'production') {
-    await Promise.race([
-      workers.ready.catch(() => undefined),
-      new Promise((resolve) => setTimeout(resolve, 1500)),
-    ])
-  }
-  const worker = workers.controller
+  const worker = await uploadWorker(navigator.serviceWorker)
   if (worker && !signal.aborted) {
+    uploadWorkers.set(request.id, worker)
     const { port1, port2 } = new MessageChannel()
     await new Promise<void>((resolve) => {
       const finish = () => {
@@ -173,6 +184,7 @@ export async function submit(n: Note, file: Blob, pdf?: PDFDocumentProxy) {
   } catch (err) {
     if (!signal.aborted) await localAfterFailure(n, err)
   } finally {
+    uploadWorkers.delete(n.id)
     controllers.delete(n.id)
   }
 }

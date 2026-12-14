@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import {
   BookOpen,
   Bookmark,
+  CloudUpload,
   History,
   LibraryBig,
   NotebookPen,
@@ -111,6 +112,12 @@ export function StartLibrary({
   settings: () => void
   busy: boolean
 }) {
+  const sample = (
+    <button className="sample" disabled={busy} onClick={demo}>
+      <BookOpen />
+      Örnek kütüphaneyi dene
+    </button>
+  )
   return (
     <>
       <section className="onboarding">
@@ -129,25 +136,26 @@ export function StartLibrary({
             <Upload />
             Ders notu ekle
           </button>
-          <button className="sample" disabled={busy} onClick={demo}>
-            <BookOpen />
-            Örnek kütüphaneyi dene
-          </button>
+          {background ? (
+            <button className="outline" disabled={busy} onClick={background}>
+              <CloudUpload />
+              Bulutta tara
+            </button>
+          ) : (
+            sample
+          )}
         </div>
       </section>
       <div className="privacy">
         <ShieldCheck />
         <span>
-          Notların bu tarayıcıda saklanır. <button onClick={settings}>Yedekleme ayarları</button>
-          {background && (
-            <>
-              {' '}
-              ·{' '}
-              <button onClick={background} disabled={busy}>
-                Bulutta tara
-              </button>
-            </>
+          {background ? (
+            <span className="localHint">“Ders notu ekle” seçeneği cihazında çalışır. </span>
+          ) : (
+            'Notların bu tarayıcıda saklanır. '
           )}
+          <button onClick={settings}>Yedekleme ayarları</button>
+          {background && <> · {sample}</>}
         </span>
       </div>
     </>

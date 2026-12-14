@@ -53,6 +53,31 @@ test('Takip ve kapsam değişikliği', async ({ page }) => {
   await expect(page.getByText('Eşleşme bulunamadı')).toBeVisible()
 })
 
+test('Eksik şıktaki kaynak sözcükleri ve aday uyarısı geçmişte de korunur', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 800 })
+  await page.goto('/')
+  await page.locator('#files').setInputFiles('public/samples/Atlas.pdf')
+  await expect(page.getByText(/3\/3 sayfa hazır/).first()).toBeVisible({ timeout: 20000 })
+  const input = page.getByLabel('Arama', { exact: true })
+  const query = 'Kesintiszi çizginin sarı deseni üzerinde merkez halka bulunması'
+  await input.fill(query)
+  await input.press('Enter')
+  for (const history of [false, true]) {
+    if (history) {
+      await page.reload()
+      await page.getByRole('button', { name: 'Geçmiş', exact: true }).click()
+      await page.locator('.record button').filter({ hasText: query }).click()
+    }
+    await expect(page.getByText('Aday kaynak', { exact: true })).toBeVisible()
+    await expect(page.getByTestId('crop').first()).toHaveAttribute('data-page', '3')
+    const match = page.locator('.matchNote')
+    await expect(match).toContainText('Kısmi eşleşme')
+    await expect(match).toContainText('kesintisiz')
+    await expect(match).not.toContainText('sarı')
+    expect(await match.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1)
+  }
+})
+
 test('Geçmiş, üç arama türünü ve ilgili kaynak sayfasını geri getirir', async ({ page }) => {
   await page.goto('/')
   await page.locator('#files').setInputFiles('public/samples/Atlas.pdf')

@@ -8,6 +8,12 @@
 
 OCR bir satırı yanlış okuduğunda kaynak kesitindeki etiket simgesinden metni düzelt. **Bölgeler** menüsünden başka bir satıra geçebilirsin. Vurgunun konumunu ve özgün sayfayı okuyucuda kontrol et.
 
+## Eksik veya farklı yazılan şıklar
+
+Kısaltma veya açık yazım kullanabilirsin. Örneğin **GİS**, **G.İ.S.** ve **gastrointestinal sistem** aynı terimle aranır. Uzun sözcüklerde küçük harf hataları ve bazı ekler de hesaba katılır. Arama cihazındaki mevcut dizini kullanır, notu yeniden yüklemen gerekmez.
+
+**Kısmi eşleşme** ifadesi, şıkkın yalnızca bir bölümünün bulunduğunu gösterir. Kesitin üstündeki kelimeler nottan gelir. **Sayfada göster** ile çevresini okuyabilirsin. Aynı sayfadaki farklı konular tek alıntıya dönüştürülmez. **Aday kaynak** tek başına şıkkı doğrulamaz.
+
 ## Arka planda PDF tarama
 
 **Ders notu ekle**, sürükle bırak, görseller, örnek notlar, sınavlar ve yedekten geri yükleme cihazda çalışır. **10/10 sayfa hazır** ifadesi PDF’nin kendi sayfa sayısını gösterir. Dosya boyutu sayfa sayısını belirlemez. Çok sayfalı belgelerde ayrı bir sayfa kesme sınırı yoktur.
