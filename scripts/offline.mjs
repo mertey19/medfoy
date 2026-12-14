@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto'
 import { readdirSync, readFileSync, writeFileSync, statSync } from 'node:fs'
 const paths = ['/', '/icon.svg', '/favicon.ico', '/apple-icon.png', '/manifest.webmanifest']
 function add(root, prefix) {
@@ -17,11 +18,13 @@ function add(root, prefix) {
 add('.next/static', '/_next/static/')
 add('public/runtime', '/runtime/')
 add('public/icons', '/icons/')
-const buildId = readFileSync('.next/BUILD_ID', 'utf8').trim()
+// Next can keep BUILD_ID constant across deployments. Install each shell in
+// isolation so a partial download cannot overwrite the current offline app.
+const shellKey = 'medfoy-shell-' + randomUUID()
 writeFileSync(
   'public/sw.js',
   'const key=' +
-    JSON.stringify('medfoy-shell-' + buildId) +
+    JSON.stringify(shellKey) +
     ',urls=' +
     JSON.stringify(paths) +
     ';\n' +

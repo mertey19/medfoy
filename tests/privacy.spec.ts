@@ -69,6 +69,19 @@ test('Üretim kabuğu çevrimdışı açılır, kaynak arar ve OCR yapar', async
   const next = await context.newPage()
   await next.goto(url)
   await expect(next.getByText(/3\/3 sayfa hazır/)).toBeVisible()
+  const chunk = cached.find((file) => file.includes('/_next/static/chunks/app/page-'))
+  expect(chunk).toBeDefined()
+  const offline = await next.evaluate(async (file) => {
+    const path = new URL(file).pathname
+    const deploy = document.documentElement.dataset.dplId ?? 'dpl_medfoy_test'
+    const canLoad = async (query: string) =>
+      fetch(path + query, { cache: 'no-store' }).then(
+        (r) => r.ok,
+        () => false,
+      )
+    return [await canLoad('?dpl=' + deploy), await canLoad('?dpl=' + deploy + '&extra=1')]
+  }, chunk!)
+  expect(offline).toEqual([true, false])
   await next.getByText('Notlarımda bul').click()
   await next.getByLabel('Arama', { exact: true }).fill('petrol yeşilidir')
   await next.getByRole('button', { name: 'Kaynağı bul', exact: true }).click()

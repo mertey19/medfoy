@@ -227,11 +227,20 @@ export default function Home() {
     db.prefs.get('scope').then(async (pref) => {
       if (pref && scopes(await db.notes.toArray()).has(pref.value)) setScopeKey(pref.value)
     })
-    if (process.env.NODE_ENV === 'production' && 'serviceWorker' in navigator)
+    const workers = navigator.serviceWorker
+    let controlled = !!workers?.controller
+    const onUpdate = () => {
+      if (controlled) setNotice('Yeni sürüm hazır. Çalışmanı kaydedince sayfayı yenileyebilirsin.')
+      controlled = true
+    }
+    if (process.env.NODE_ENV === 'production' && workers) {
+      workers.addEventListener('controllerchange', onUpdate)
       navigator.serviceWorker
-        .register('/sw.js')
+        .register('/sw.js', { updateViaCache: 'none' })
         .catch(() => setNotice('Çevrimdışı bileşenler yüklenemedi.'))
+    }
     return () => {
+      workers?.removeEventListener('controllerchange', onUpdate)
       document.removeEventListener('visibilitychange', recoverImports)
       window.removeEventListener('pageshow', recoverImports)
       window.removeEventListener('online', syncConnectionStatus)

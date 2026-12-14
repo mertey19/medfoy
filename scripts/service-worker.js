@@ -23,12 +23,15 @@ self.addEventListener('activate', (event) => {
 self.addEventListener('fetch', (event) => {
   const request = event.request
   const { pathname, origin, search } = new URL(request.url)
-  // Next adds a content hash to the icon links in the document head.
+  // Next appends a deployment ID in production. Only strip it for static
+  // assets listed in this build's manifest. Keep other queries on the network.
+  const deploymentAsset =
+    pathname.startsWith('/_next/static/') && /^\?dpl=[A-Za-z0-9_-]+$/.test(search)
   const isIcon = ['/icon.svg', '/apple-icon.png', '/favicon.ico'].includes(pathname)
   if (
     request.method !== 'GET' ||
     origin !== self.location.origin ||
-    (search && !isIcon) ||
+    (search && !isIcon && !deploymentAsset) ||
     request.headers.has('Authorization') ||
     request.headers.has('RSC') ||
     !urls.includes(pathname)
