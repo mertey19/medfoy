@@ -1,5 +1,7 @@
 import { getDocument, Util, OPS } from 'npm:unpdf@3.1.0/pdfjs'
 import { positionText } from './coordinates.ts'
+import { frameSize, maxBodyBytes, unpackFrames } from '../_shared/frames.ts'
+import { credential as service, signPage } from '../_shared/page-auth.ts'
 
 // Supabase provides this global in addition to Deno's web APIs.
 declare const EdgeRuntime: { waitUntil(task: Promise<unknown>): void }
@@ -7,15 +9,11 @@ declare const EdgeRuntime: { waitUntil(task: Promise<unknown>): void }
 const site = 'https://medfoy.vercel.app'
 const clients = new Set([site, 'http://127.0.0.1:3110'])
 const base = Deno.env.get('SUPABASE_URL')
-const service =
-  JSON.parse(Deno.env.get('SUPABASE_SECRET_KEYS') || '{}').default ||
-  Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')
 const encode = (value: string) => new TextEncoder().encode(value)
 const hash = async (bytes: Uint8Array<ArrayBuffer>) =>
   Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', bytes)), (x) =>
     x.toString(16).padStart(2, '0'),
   ).join('')
-const maxBytes = 32_000_000
 
 async function rpc(
   op: string,
@@ -136,6 +134,46 @@ async function scan(data: Uint8Array<ArrayBuffer>, token: string, id: string) {
   }
 }
 
+async function scanFrames(data: Uint8Array<ArrayBuffer>, token: string, id: string) {
+  const frames = unpackFrames(data)
+  const hashValue = await hash(data)
+  const results: (unknown[] | null)[] = Array(frames.length).fill(null)
+  // Each bounded page gets a separate CPU budget. Keep the fan-out under
+  // Supabase's nested-call limit, including when every page needs OCR.
+  const pending = frames.entries()
+  async function consume() {
+    for (const [i, frame] of pending) {
+      if (!frame) {
+        results[i] = []
+        continue
+      }
+      try {
+        frameSize(frame)
+        const response = await fetch(base + '/functions/v1/scan-page', {
+          method: 'POST',
+          redirect: 'error',
+          signal: AbortSignal.timeout(18000),
+          headers: { 'Content-Type': 'image/jpeg', 'x-page-signature': await signPage(frame) },
+          body: frame,
+        })
+        if (!response.ok) {
+          await response.body?.cancel()
+          console.warn('Page recognition unavailable', response.status)
+          continue
+        }
+        const spans = await response.json()
+        if (Array.isArray(spans)) results[i] = spans
+      } catch {
+        // A null entry requires local OCR. Never make a missing page searchable as blank.
+        console.warn('Page recognition interrupted')
+      }
+    }
+  }
+  await Promise.all([consume(), consume(), consume()])
+  const payload = new Blob([JSON.stringify({ hash: hashValue, recognized: results })])
+  await rpc('finish', id, 0, await encrypt(payload, token))
+}
+
 Deno.serve(async (req) => {
   const from = req.headers.get('origin')
   if (!from || !clients.has(from)) return new Response(null, { status: 403 })
@@ -153,7 +191,8 @@ Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return reply(204)
   if (req.method !== 'POST') return reply(405)
   const op = new URL(req.url).pathname.split('/').pop()
-  if (!op || !['reserve', 'start', 'status', 'cancel'].includes(op)) return reply(404)
+  if (!op || !['reserve', 'start', 'frames', 'status', 'cancel'].includes(op)) return reply(404)
+  const opening = op === 'start' || op === 'frames'
   // Each job is authorized by its own random 244-bit capability. Neither it nor the
   // encryption key is stored in Postgres. No identifiers or file names in URLs/logs.
   const token =
@@ -162,15 +201,15 @@ Deno.serve(async (req) => {
   const id = await hash(encode(token))
   const size = Number(req.headers.get('x-size') ?? 0)
   if (
-    (op === 'reserve' || op === 'start') &&
-    (!Number.isSafeInteger(size) || size < 1 || size > maxBytes)
+    (op === 'reserve' || opening) &&
+    (!Number.isSafeInteger(size) || size < 1 || size > maxBodyBytes)
   )
     return reply(413)
   try {
-    const { code, data } = await rpc(op, id, size)
+    const { code, data } = await rpc(opening ? 'start' : op, id, size)
     if (op === 'reserve' && code === 201) return reply(201, { token })
     if (op === 'status' && code === 200) return reply(200, { data })
-    if (op === 'start' && code === 202) {
+    if (opening && code === 202) {
       if (!req.body || Number(req.headers.get('content-length') ?? size) !== size)
         throw Error('size')
       const buffer = new Uint8Array(size)
@@ -180,17 +219,20 @@ Deno.serve(async (req) => {
         buffer.set(chunk, offset)
         offset += chunk.byteLength
       }
-      if (offset !== size || !new TextDecoder().decode(buffer.subarray(0, 1024)).includes('%PDF-'))
+      if (offset !== size) throw Error('size')
+      if (op === 'frames') unpackFrames(buffer)
+      else if (!new TextDecoder().decode(buffer.subarray(0, 1024)).includes('%PDF-'))
         throw Error('pdf')
+      const processDocument = op === 'frames' ? scanFrames : scan
       EdgeRuntime.waitUntil(
-        scan(buffer, token, id)
+        processDocument(buffer, token, id)
           .catch(() => rpc('cancel', id))
           .catch(() => {}),
       )
     }
     return reply(code)
   } catch {
-    if (op === 'start') await rpc('cancel', id).catch(() => {})
+    if (opening) await rpc('cancel', id).catch(() => {})
     return reply(503)
   }
 })

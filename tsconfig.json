@@ -38,6 +38,8 @@
   "exclude": [
     "node_modules",
     "tmp",
-    "supabase/functions/scan/index.ts"
+    "supabase/functions/scan/index.ts",
+    "supabase/functions/scan-page",
+    "supabase/functions/_shared/page-auth.ts"
   ]
 }

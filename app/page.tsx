@@ -195,6 +195,7 @@ export default function Home() {
   const indexingCount = notes.filter((note) => note.state === 'indexing').length
   const scanAvailable = libraryRecords !== undefined && supportsScan()
   const uploading = notes.some((n) => n.state === 'indexing' && n.transfer === 'upload')
+  const preparing = notes.some((n) => n.state === 'indexing' && n.transfer === 'preparing')
   const accepted = notes.filter((n) => n.state === 'indexing' && n.transfer === 'accepted').length
   const hasIncompleteNotes = scopedNotes.some((note) => !note.total || note.ready < note.total)
   const viewTitle = viewTitles[view]
@@ -614,24 +615,26 @@ export default function Home() {
           {loadingSamples
             ? 'Örnek notlar açılıyor…'
             : uploading
-              ? 'PDF’ler buluta aktarılıyor'
-              : pendingImports
-                ? pendingImports + ' dosya bu cihaza kaydediliyor'
-                : accepted
-                  ? accepted +
-                    ' PDF bulutta taranıyor' +
-                    (indexingCount > accepted
-                      ? ' · ' + (indexingCount - accepted) + ' belge cihazda'
-                      : '')
-                  : indexingCount + ' belge taranıyor'}
+              ? 'Buluta aktarılıyor'
+              : preparing
+                ? 'Sayfalar arka plan taramasına hazırlanıyor'
+                : pendingImports
+                  ? pendingImports + ' dosya bu cihaza kaydediliyor'
+                  : accepted
+                    ? accepted +
+                      ' PDF bulutta taranıyor' +
+                      (indexingCount > accepted
+                        ? ' · ' + (indexingCount - accepted) + ' belge cihazda'
+                        : '')
+                    : indexingCount + ' belge taranıyor'}
         </strong>
         <small>
-          {uploading
-            ? 'Aktarım bitene kadar bu sekmeyi açık tut.'
+          {uploading || preparing
+            ? 'Aktarım bitene kadar ekranı kilitleme ve bu sekmeyi açık tut.'
             : isImporting
               ? 'Kayıt bitene kadar bu sekmeyi açık tut.'
               : accepted === indexingCount
-                ? 'Ekranı kilitleyebilirsin. Sonucu almak ve görselleri taramak için 6 saat içinde geri dön.'
+                ? 'Aktarım tamamlandı. Ekranı kilitleyebilirsin. Sonucu almak için 6 saat içinde geri dön.'
                 : accepted
                   ? 'Buluttaki tarama sekme kapalıyken de sürer. Cihazdaki tarama geri döndüğünde devam eder.'
                   : 'Sekmeyi değiştirebilirsin. Tarayıcı taramayı duraklatırsa döndüğünde devam eder.'}
@@ -1516,16 +1519,19 @@ export default function Home() {
         {dialog === 'scan' && scanAvailable && (
           <Modal title="Arka planda PDF tara" close={() => setDialog(null)}>
             <p>
-              Seçtiğin PDF’lerin bir kopyası metin taraması için Supabase’e gönderilir. Aktarım
-              bittiğinde ekranı kilitleyebilir veya tarayıcıyı kapatabilirsin.
+              <strong>200 MB’a kadar PDF seçebilirsin.</strong> Aktarım tamamlandığında ekranı
+              kilitleyebilir veya tarayıcıyı kapatabilirsin. Sonucu almak için 6 saat içinde geri
+              dön.
             </p>
             <p>
-              PDF sunucuda saklanmaz. Şifreli sonucu almak için 6 saat içinde bu tarayıcıya dön.
-              Görsel sayfalar ve yarım kalan taramalar cihazında tamamlanır.
+              32 MB’a kadar PDF’nin kopyası metin taraması için Supabase’e gönderilir. Daha büyük
+              dosyalarda yalnızca yazı tanıma için hazırlanan sayfa görüntüleri gönderilir. Orijinal
+              PDF cihazında kalır.
             </p>
             <small>
-              32 MB üzerindeki PDF’ler ve ücretsiz kotaya sığmayan dosyalar cihazda işlenir. Hasta
-              bilgisi, kişisel veri veya gizli belge gönderme.
+              Büyük PDF’lerde en fazla 24 görsel sayfa ve 32 MB aktarım desteklenir. Sınıra veya
+              ücretsiz kotaya sığmayan belgeler cihazında tamamlanır. Hasta bilgisi, kişisel veri
+              veya gizli belge gönderme.
             </small>
             <div className="row wrap">
               <button className="primary" onClick={() => remoteFiles.current?.click()}>

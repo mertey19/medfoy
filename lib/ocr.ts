@@ -109,7 +109,7 @@ export async function imageRegions(p: PDFPageProxy) {
   return out
 }
 // Connected, high-ink rectangular patches on a small grid, excluding recognized lines.
-function patches(canvas: HTMLCanvasElement, lines: Span[]) {
+export function patches(canvas: HTMLCanvasElement, lines: Span[]) {
   const w = 48,
     h = 40,
     s = 6
@@ -169,7 +169,7 @@ export async function scanImage(blob: Blob) {
   }
 }
 // Suppress dense texture only on the disposable OCR input. Leave high-contrast labels intact.
-function reduceTexture(image: ImageData) {
+export function reduceTexture(image: ImageData) {
   const { width: w, height: h, data: d } = image
   for (let y = 0; y < h; y += 32)
     for (let x = 0; x < w; x += 32) {
@@ -221,6 +221,17 @@ async function readFigure(c: HTMLCanvasElement, area: Box, labels: Map<string, S
   return spans
 }
 
+export function mergeRecognizedText(native: Span[], recognized: Span[]) {
+  for (const s of recognized)
+    if (
+      !native.some(
+        (t) =>
+          Math.abs(t.r.y - s.r.y) < 0.035 &&
+          (normalize(t.text).includes(normalize(s.text)) || Math.abs(t.r.x - s.r.x) < 0.035),
+      )
+    )
+      native.push(s)
+}
 export async function scanPage(p: PDFPageProxy, labels: Map<string, Span[]>) {
   const m = await extract(p)
   let images = await imageRegions(p)
@@ -237,15 +248,7 @@ export async function scanPage(p: PDFPageProxy, labels: Map<string, Span[]>) {
             ...images.filter((r) => r.width * r.height <= 0.78),
             ...(spans.length ? patches(c, spans) : detected),
           ]
-        for (const s of spans)
-          if (
-            !m.spans.some(
-              (t) =>
-                Math.abs(t.r.y - s.r.y) < 0.035 &&
-                (normalize(t.text).includes(normalize(s.text)) || Math.abs(t.r.x - s.r.x) < 0.035),
-            )
-          )
-            m.spans.push(s)
+        mergeRecognizedText(m.spans, spans)
       } finally {
         c.width = 0
       }

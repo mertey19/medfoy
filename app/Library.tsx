@@ -14,6 +14,7 @@ import {
   FileUp,
   Save,
 } from 'lucide-react'
+import { maxBodyBytes, maxPdfBytes } from '@/lib/scan-limits'
 import { db, forget } from '@/lib/storage'
 import { enqueue, pause } from '@/lib/ingest'
 import {
@@ -168,18 +169,38 @@ export function Progress({ note }: { note: Note }) {
     </small>
   )
 }
+function isTransferring(note: Note) {
+  return note.transfer === 'preparing' || note.transfer === 'upload' || note.transfer === 'accepted'
+}
 function Delivery({ note }: { note: Note }) {
   if (note.store === 'missing' || note.kind !== 'pdf') return null
+  if (note.transfer === 'preparing')
+    return (
+      <>
+        {' '}
+        ·{' '}
+        {note.total
+          ? (note.prepared ?? 0) + '/' + note.total + ' sayfa aktarıma hazır'
+          : 'Sıra bekliyor'}
+      </>
+    )
   if (note.transfer === 'upload') return <> · Buluta aktarılıyor</>
   if (note.transfer === 'accepted') return <> · Bulutta taranıyor</>
   if (note.transfer === 'quota')
     return (
       <> · Kota sınırı · {note.state === 'ready' ? 'Cihazda tamamlandı' : 'Cihazda devam ediyor'}</>
     )
-  if (note.transfer === 'large') return <> · 32 MB üzeri, cihazda</>
+  if (note.transfer === 'large') return <> · {maxPdfBytes / 1_000_000} MB üzeri, cihazda</>
+  if (note.transfer === 'local') return <> · Cihazda tarama</>
+  if (note.transfer === 'ocr') return <> · Görseller bulutta tarandı, PDF’nin tamamı cihazda</>
   if (note.transfer === 'unavailable') return <> · Bulut işlemi tamamlanamadı · Cihazda</>
   if (note.transfer === 'syncing' && note.state === 'indexing') return <> · Cihazda tamamlanıyor</>
-  if (note.transfer === 'mixed') return <> · Metin bulutta, görseller cihazda tarandı</>
+  if (note.transfer === 'mixed')
+    return note.size > maxBodyBytes ? (
+      <> · Eksik sayfalar cihazda tamamlandı</>
+    ) : (
+      <> · Metin bulutta, görseller cihazda tarandı</>
+    )
   if (note.transfer === 'visual') return <> · Görseller cihazda tarandı</>
   if (note.transfer === 'synced') return <> · Bulutta tarandı, PDF cihazda</>
   if (note.total > 0 && note.ready === note.total && note.state === 'ready')
@@ -204,14 +225,32 @@ export function NoteList({
             <span className="grow left">
               <strong className="ellipsis">{note.name}</strong>
               <small>
-                {size(note.size)} · <Progress note={note} />
+                {size(note.size)}
+                {!isTransferring(note) && (
+                  <>
+                    {' '}
+                    · <Progress note={note} />
+                  </>
+                )}
                 <Delivery note={note} />
               </small>
               {note.total > note.ready && note.store !== 'missing' && (
                 <progress
                   className="fileMeter"
-                  aria-label="Hazır sayfalar"
-                  value={note.ready}
+                  aria-label={
+                    note.transfer === 'preparing'
+                      ? 'Aktarıma hazır sayfalar'
+                      : isTransferring(note)
+                        ? 'Bulut işlemi'
+                        : 'Hazır sayfalar'
+                  }
+                  value={
+                    note.transfer === 'preparing'
+                      ? (note.prepared ?? 0)
+                      : isTransferring(note)
+                        ? undefined
+                        : note.ready
+                  }
                   max={note.total}
                 />
               )}

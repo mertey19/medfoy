@@ -6,6 +6,8 @@ async function openScan(page: Page) {
   await page.getByRole('button', { name: 'Bulutta tara', exact: true }).click()
   const dialog = page.getByRole('dialog')
   await expect(dialog).toContainText('Supabase')
+  await expect(dialog).toContainText('200 MB')
+  await expect(dialog).toContainText('24 görsel sayfa')
   await expect(dialog).toContainText('32 MB')
   await expect(dialog).toContainText('6 saat')
 }
@@ -75,11 +77,182 @@ test.describe('Hibrit tarama', () => {
       await expect(choose).toBeInViewport({ ratio: 1 })
     }
   })
+  test('Büyük PDF için kota denetimi yapılamazsa içerik göndermeden cihazda bitirir', async ({
+    page,
+  }) => {
+    test.skip(process.env.MEDFOY_BIG_SCAN !== '1', 'python scripts/hybrid_fixture.py gerekli')
+    const requests: string[] = []
+    await page.route(scanService + '/**', async (route) => {
+      requests.push(route.request().url())
+      await route.abort('internetdisconnected')
+    })
+    await openScan(page)
+    await choose(page, 'tmp/pdfs/hybrid-175.pdf')
+    await expect(page.getByText('10/10 sayfa hazır').first()).toBeVisible({ timeout: 75000 })
+    await expect(page.locator('.file').filter({ hasText: 'hybrid-175.pdf' })).toContainText(
+      'Cihazda',
+    )
+    expect(requests).toEqual([scanService + '/reserve'])
+    await page.getByLabel('Arama', { exact: true }).fill('KOBALT 110')
+    await page.getByRole('button', { name: 'Kaynağı bul', exact: true }).click()
+    await expect(page.locator('[data-testid="crop"][data-page="10"] canvas').first()).toBeVisible({
+      timeout: 10000,
+    })
+  })
   test.describe('Gerçek Supabase projesi', () => {
     test.skip(
       process.env.MEDFOY_REAL_SCAN !== '1',
       'Yalnızca açıkça seçildiğinde ücretsiz bulut bütçesini kullanır',
     )
+    test('175 MB PDF sekme kapalıyken taranır ve son sayfadaki resimden aranır', async ({
+      page,
+      context,
+      request,
+      baseURL,
+    }) => {
+      test.skip(
+        process.env.MEDFOY_BIG_SCAN !== '1',
+        'Büyük PDF ile canlı OCR testi ayrıca etkinleştirilir',
+      )
+      test.setTimeout(200_000)
+      const uploads: number[] = []
+      let token = ''
+      let starts = 0
+      context.on('request', (req) => {
+        if (req.method() !== 'POST') return
+        if (req.url() === scanService + '/start') starts++
+        if (req.url() === scanService + '/frames') {
+          uploads.push(Number(req.headers()['x-size']))
+          token = req.headers()['x-scan']
+        }
+      })
+      await page.setViewportSize({ width: 390, height: 844 })
+      await openScan(page)
+      await page.route(scanService + '/status', async (route) => {
+        await page.waitForEvent('close').catch(() => {})
+        await route.abort().catch(() => {})
+      })
+      const begin = Date.now()
+      await choose(page, 'tmp/pdfs/hybrid-175.pdf')
+      await expect(page.getByText(/Aktarım tamamlandı/).first()).toBeVisible({ timeout: 60_000 })
+      await page.close()
+      const closed = Date.now()
+      expect(uploads).toHaveLength(1)
+      expect(uploads[0]).toBeGreaterThan(0)
+      expect(uploads[0]).toBeLessThanOrEqual(32_000_000)
+      expect(Boolean(token)).toBeTruthy()
+      // While there are no tabs, read the encrypted result once using the job
+      // capability. The second allowed read belongs to the returning browser.
+      const headers = { Origin: new URL(baseURL!).origin, 'x-scan': token }
+      try {
+        await expect
+          .poll(
+            async () => {
+              const res = await request.post(scanService + '/status', { headers })
+              const code = res.status()
+              await res.dispose()
+              return code
+            },
+            { timeout: 110_000, intervals: [1500, 2500, 4000] },
+          )
+          .toBe(200)
+        const ready = Date.now()
+        const next = await context.newPage()
+        await next.setViewportSize({ width: 390, height: 844 })
+        await next.goto('/')
+        await expect(next.getByText(/Görseller bulutta tarandı/).first()).toBeVisible({
+          timeout: 25_000,
+        })
+        await expect(next.getByText('10/10 sayfa hazır').first()).toBeVisible()
+        const report = await next.evaluate(async () => {
+          const db = await new Promise<IDBDatabase>((resolve, reject) => {
+            const req = indexedDB.open('medfoy-1')
+            req.onsuccess = () => resolve(req.result)
+            req.onerror = () => reject(req.error)
+          })
+          try {
+            const read = (table: string) =>
+              new Promise<unknown[]>((resolve, reject) => {
+                const req = db.transaction(table).objectStore(table).getAll()
+                req.onsuccess = () => resolve(req.result)
+                req.onerror = () => reject(req.error)
+              })
+            const notes = (await read('notes')) as { size: number }[]
+            const pages = (await read('pages')) as {
+              pageNumber: number
+              blocks: { original: string; confidence: number | null }[]
+            }[]
+            return {
+              size: notes[0].size,
+              pages: pages.length,
+              marked: pages.filter((p) =>
+                p.blocks.some((b) => b.confidence !== null && b.original.includes('KOBALT')),
+              ).length,
+              native: pages.filter((p) =>
+                p.blocks.some((b) => b.confidence === null && b.original.includes('Sentetik')),
+              ).length,
+            }
+          } finally {
+            db.close()
+          }
+        })
+        console.log({
+          ...report,
+          sent: uploads[0],
+          prepareMs: closed - begin,
+          closedMs: ready - closed,
+          restoreMs: Date.now() - ready,
+        })
+        expect(report.size).toBeGreaterThan(175_000_000)
+        expect(report).toMatchObject({ pages: 10, marked: 10, native: 10 })
+        await next.getByLabel('Arama', { exact: true }).fill('KOBALT 110')
+        await next.getByRole('button', { name: 'Kaynağı bul', exact: true }).click()
+        await expect(
+          next.locator('[data-testid="crop"][data-page="10"] canvas').first(),
+        ).toBeVisible({ timeout: 15000 })
+        expect(starts).toBe(0)
+        expect(uploads).toHaveLength(1)
+      } finally {
+        await request.post(scanService + '/cancel', { headers })
+      }
+    })
+    test('Ekran kilidinde kesilen sorguyu uyanınca tekrarlar, büyük PDF’yi yeniden göndermez', async ({
+      page,
+    }) => {
+      test.skip(
+        process.env.MEDFOY_BIG_SCAN !== '1',
+        'Büyük PDF ile canlı OCR testi ayrıca etkinleştirilir',
+      )
+      await page.setViewportSize({ width: 390, height: 844 })
+      await openScan(page)
+      const session = await page.context().newCDPSession(page)
+      let uploads = 0
+      let checks = 0
+      page.on('request', (req) => {
+        if (req.method() === 'POST' && req.url() === scanService + '/frames') uploads++
+      })
+      await page.route(scanService + '/status', async (route) => {
+        if (++checks > 1) return route.continue()
+        // Sleep across the old 150 s client timeout, and lose the in-flight poll.
+        // Keep server time and actual OCR unmodified.
+        await page.clock.setFixedTime(Date.now() + 10 * 60_000)
+        await session.send('Page.setWebLifecycleState', { state: 'frozen' })
+        try {
+          await route.abort('internetdisconnected')
+          await new Promise((resolve) => setTimeout(resolve, 5000))
+        } finally {
+          await session.send('Page.setWebLifecycleState', { state: 'active' })
+        }
+      })
+      await choose(page, 'tmp/pdfs/hybrid-175.pdf')
+      await expect(page.getByText(/Görseller bulutta tarandı/).first()).toBeVisible({
+        timeout: 75_000,
+      })
+      await expect(page.getByText('10/10 sayfa hazır').first()).toBeVisible()
+      expect(uploads).toBe(1)
+      expect(checks).toBeGreaterThan(1)
+      await session.detach()
+    })
     test('Sekme kapandıktan sonra 500 sayfayı geri alır, PDF’yi tekrar göndermez', async ({
       page,
       context,

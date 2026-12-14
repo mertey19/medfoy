@@ -4,7 +4,7 @@ import { positionText } from '../supabase/functions/scan/coordinates'
 import { original } from './storage'
 export type Span = { text: string; r: Box; confidence?: number }
 const pixels = 22_000_000
-export async function openPdf(blob: Blob) {
+export async function openPdf(blob: Blob, { prepareForOcr = false } = {}) {
   const pdf = await import('pdfjs-dist')
   const base = location.origin + '/runtime/'
   pdf.GlobalWorkerOptions.workerSrc = base + 'pdf.worker.min.mjs'
@@ -38,6 +38,9 @@ export async function openPdf(blob: Blob) {
     disableAutoFetch: true,
     stopAtErrors: true,
     maxImageSize: pixels,
+    // Sequential scan renders do a full pixel readback. Avoid retaining
+    // per-photo GPU bitmaps on memory-limited devices during preparation.
+    isOffscreenCanvasSupported: prepareForOcr ? false : undefined,
     canvasMaxAreaInBytes: 32 * 1024 * 1024,
     cMapPacked: true,
     cMapUrl: base + 'cmaps/',
@@ -94,7 +97,7 @@ export async function raster(
   crop = all,
   angle = 0,
   budget = 4_500_000,
-  purpose: 'reader' | 'scan' = 'reader',
+  purpose: 'reader' | 'scan' | 'scanImages' = 'reader',
 ) {
   const rotation = (page.rotate + angle) % 360
   const { width, height } = page.getViewport({ scale: 1, rotation })
@@ -105,9 +108,10 @@ export async function raster(
     offsetX: -width * scale * crop.x,
     offsetY: -height * scale * crop.y,
   })
-  if (purpose === 'scan') canvas.dataset.medfoyScan = '1'
+  if (purpose !== 'reader') canvas.dataset.medfoyScan = '1'
+  if (purpose === 'scanImages') canvas.getContext('2d', { willReadFrequently: true })
   try {
-    await page.render({ canvas, viewport }).promise
+    await page.render({ canvas, viewport, recordImages: purpose === 'scanImages' }).promise
     return canvas
   } catch (err) {
     canvas.width = 0

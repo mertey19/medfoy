@@ -4,8 +4,9 @@ import { identify, openPdf } from './pdf'
 import { createAnalyzer } from './analyze'
 import { regions } from './regions'
 import { submit, retrieve, releaseRemote } from './remote-scan'
+import { maxBodyBytes, maxPdfBytes } from './scan-limits'
 
-type Job = { note: Note; only?: number }
+type Job = { note: Note; only?: number; prepare?: boolean }
 const waiting: Job[] = []
 const active = new Map<string, Job>()
 let lastCreated = 0
@@ -17,7 +18,7 @@ async function exclusive<T>(key: string, run: () => Promise<T>): Promise<T> {
 
 export async function pause(id: string) {
   for (let i = waiting.length - 1; i >= 0; i--) if (waiting[i].note.id === id) waiting.splice(i, 1)
-  await db.notes.update(id, { state: 'paused', transfer: undefined })
+  await db.notes.update(id, { state: 'paused', transfer: undefined, prepared: undefined })
   await releaseRemote(id)
 }
 
@@ -53,9 +54,9 @@ function drain() {
   }
 }
 
-function schedule(note: Note, only?: number) {
+function schedule(note: Note, only?: number, prepare = false) {
   if (waiting.some((job) => job.note.id === note.id && job.only === only)) return
-  waiting.push({ note, only })
+  waiting.push({ note, only, prepare })
   drain()
 }
 
@@ -74,7 +75,7 @@ export async function resume() {
       schedule(note)
 }
 
-async function indexDocument({ note, only }: Job) {
+async function indexDocument({ note, only, prepare }: Job) {
   const latest = await db.notes.get(note.id)
   if (!latest || latest.hash !== note.hash || latest.store === 'missing') return
   if (latest.state !== 'indexing') {
@@ -82,10 +83,10 @@ async function indexDocument({ note, only }: Job) {
     await db.notes.update(note.id, { state: 'indexing', error: undefined })
   }
   const blob = await original(latest)
-  const pdf = latest.kind === 'pdf' ? await openPdf(blob) : null
+  const prepareForOcr = !!prepare && latest.transfer === 'preparing'
+  let pdf = latest.kind === 'pdf' ? await openPdf(blob, { prepareForOcr }) : null
   try {
     const total = pdf?.numPages ?? 1
-    const analyze = createAnalyzer(latest, pdf, blob)
     // Read only keys once on restart. Never load full scans or replace corrected pages.
     const saved = new Set(await db.pages.where('documentId').equals(note.id).primaryKeys())
     const failures = { ...latest.failures }
@@ -120,7 +121,24 @@ async function indexDocument({ note, only }: Job) {
     }
 
     if (!(await flush(false))) return
-    const layouts = !only && pdf ? await retrieve(latest, total) : undefined
+    // Only a new explicit upload may prepare and send page images. A reload can
+    // retrieve an accepted job, but cannot silently start another transfer.
+    let source = latest
+    if (prepareForOcr && pdf) {
+      await submit(latest, blob, pdf)
+      const updated = await db.notes.get(note.id)
+      if (!updated || updated.hash !== note.hash || updated.state !== 'indexing') return
+      source = updated
+      if (source.transfer === 'accepted') {
+        // Release PDF.js buffers before the phone sleeps. Successful OCR
+        // resumes from the saved geometry without rendering a second time.
+        await pdf.loadingTask.destroy()
+        pdf = null
+      }
+    }
+    const layouts = !only && latest.kind === 'pdf' ? await retrieve(source, total) : undefined
+    if (!pdf && latest.kind === 'pdf' && !layouts?.every(Boolean)) pdf = await openPdf(blob)
+    const analyze = createAnalyzer(latest, pdf, blob)
     for (let page = only ?? 1; page <= (only ?? total); page++) {
       if (saved.has(pageKey(note.id, page))) continue
       try {
@@ -154,7 +172,13 @@ async function indexDocument({ note, only }: Job) {
         .equals(note.id)
         .and((n) => n.hash === note.hash && n.state === 'ready')
         .modify({
-          transfer: layouts.every(Boolean) ? 'synced' : layouts.some(Boolean) ? 'mixed' : 'visual',
+          transfer: layouts.every(Boolean)
+            ? latest.size > maxBodyBytes
+              ? 'ocr'
+              : 'synced'
+            : layouts.some(Boolean)
+              ? 'mixed'
+              : 'visual',
         })
       await releaseRemote(note.id)
     }
@@ -206,7 +230,11 @@ export async function addNote(
           failures: {},
         }
     try {
-      if (background && !same && !exam && !replace && !restoreId && n.kind === 'pdf') {
+      const requested = background && !same && !exam && !replace && !restoreId && n.kind === 'pdf'
+      if (requested && file.size > maxBodyBytes) {
+        n.transfer = file.size <= maxPdfBytes ? 'preparing' : 'large'
+        await db.notes.put(n)
+      } else if (requested) {
         // Finish uploads independently of the memory-bounded local PDF reader queue.
         await exclusive('index:' + n.id, async () => {
           await db.notes.put({ ...n, transfer: 'upload' })
@@ -217,7 +245,7 @@ export async function addNote(
       if (!(await db.notes.where('hash').equals(hash).count())) await discard(n)
       throw err
     }
-    if (n.state === 'indexing') schedule(n)
+    if (n.state === 'indexing') schedule(n, undefined, n.transfer === 'preparing')
     else if (n.ready < n.total || !n.total) await enqueue(n)
     return n
   })

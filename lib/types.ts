@@ -16,7 +16,11 @@ export type Note = Place & {
   store: 'opfs' | 'chunks' | 'missing'
   state: 'indexing' | 'paused' | 'ready' | 'error'
   failures: Record<number, string>
+  prepared?: number
   transfer?:
+    | 'preparing'
+    | 'local'
+    | 'ocr'
     | 'upload'
     | 'accepted'
     | 'synced'

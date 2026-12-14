@@ -13,11 +13,19 @@ OCR bir satırı yanlış okuduğunda kaynak kesitindeki etiket simgesinden metn
 **Ders notu ekle**, sürükle bırak, görseller, örnek notlar, sınavlar ve yedekten geri yükleme cihazda çalışır. **10/10 sayfa hazır** ifadesi PDF’nin kendi sayfa sayısını gösterir. Dosya boyutu sayfa sayısını belirlemez. Çok sayfalı belgelerde ayrı bir sayfa kesme sınırı yoktur.
 
 1. Yeni bir PDF için **Arka planda PDF tara** veya **Bulutta tara** seçeneğine dokun. Özel belgeleri ve hasta bilgilerini gönderme.
-2. **PDF seç ve gönder** düğmesiyle dosyaları seç. Her dosya önce cihazına kaydedilir. Sunucuya yer ayırmak için yalnızca boyut bildirilir. Yer ayrılırsa dosya içeriği Supabase’e gider. Kütüphanedeki isim ve klasör alanları isteğe eklenmez. PDF kendi içinde de kişisel bilgi içerebilir.
-3. Aktarım boyunca sekmeyi açık tut. **Bulutta taranıyor** durumuna geçince metin taraması sekme kapalıyken de sürebilir. Görsel içeren sayfalarda taramayı cihaz tamamlar.
-4. Aynı tarayıcıya 6 saat içinde dön. Sonuç dosya özeti ve sayfa sayısıyla doğrulanır. Süre dolarsa, bağlantı kesilirse veya sonuç eksikse özgün dosya üzerinden yerel tarama yapılır. Yeni bir yükleme başlatılmaz.
+2. **PDF seç ve gönder** ile dosyaları seç. Her PDF önce cihazına kaydedilir. MedFöy kapasite kontrolü için yalnızca aktarım boyutunu bildirir. Yer ayrılmadan içeriği göndermez.
+3. Hazırlık ve aktarım sırasında ekranı açık tut. **Aktarım tamamlandı** mesajından sonra ekranı kilitleyebilir veya tarayıcıyı kapatabilirsin. Birden çok dosya seçtiysen her birinin durumunu Kütüphane’den kontrol et. Sıradaki dosyalar için de aktarımın bitmesini bekle.
+4. Sonucu almak için 6 saat içinde aynı cihaz ve tarayıcı profiline dön. MedFöy şifreli sonucu açar, özeti ve sayfa sayısını kontrol eder, arama dizinini cihazında tamamlar. Sonuç alınamazsa veya bir sayfa sunucuda işlenemezse o bölümü özgün dosyadan tarar. PDF’yi tekrar göndermez.
 
-32 MB üzeri PDF’ler, kapasiteye sığmayan işler ve kota kontrolü yapılamayan belgeler otomatik olarak cihazda işlenir. Tarayıcı kapalıyken cihazda kalan işler bekler. Bulut işlemi duraklatıldığında sonuç iptal edilir, **Devam et** cihazda çalışır.
+| Seçilen PDF | Supabase’e ne gider? | Cihazda ne yapılır? |
+| --- | --- | --- |
+| 32 MB ve altı | Metin taraması için PDF’nin bir kopyası | Resimli sayfalarda yazı tanıma |
+| 32 MB üzeri, en fazla 200 MB | Sadece yazı tanıma gereken sayfaların sıkıştırılmış görüntüleri | PDF metni ve sayfa konumları çıkarılır. Asıl dosya cihazda kalır. |
+| 200 MB üzeri | İçerik gönderilmez. | Tüm tarama |
+
+Büyük PDF’lerde **24 görsel sayfa**, toplam **32 MB aktarım** ve **2.000 PDF sayfası** sınırı vardır. Bir sayfadaki birden fazla görsel tek sayfa sayılır. Sınırlara sığmayan belge kesilmeden cihazda taranır. Görsel taraması gerekmeyen büyük PDF’ler de yerelde işlenir. Fotoğraflardaki ince veya düşük kontrastlı yazılar gözden kaçabilir. Orijinal sayfayı açarak kontrol edebilirsin. Görüntüler kişisel bilgi içerebilir.
+
+Ücretsiz kota dolmak üzereyse veya kapasite kontrolü yapılamıyorsa cihazda işlemeye geçilir. Cihazda kalan işler tarayıcı kapalıyken bekler. Bulut işlemini duraklatırsan uzak sonuç iptal edilir. **Devam et** cihazda çalışır. Daha önce eklediğin belgeler kendiliğinden buluta gönderilmez.
 
 ## Çalışma kayıtları
 

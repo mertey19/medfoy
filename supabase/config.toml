@@ -1,3 +1,7 @@
 [functions.scan]
 # Each job uses a random per-upload capability instead of a user session.
 verify_jwt = false
+
+[functions.scan-page]
+# Only accepts short-lived HMACs from the parent function, bound to the page bytes.
+verify_jwt = false
