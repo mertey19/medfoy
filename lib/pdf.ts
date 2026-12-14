@@ -5,7 +5,7 @@ import { original } from './storage'
 export type Span = { text: string; r: Box; confidence?: number }
 const pixels = 22_000_000
 export async function openPdf(blob: Blob, { prepareForOcr = false } = {}) {
-  const pdf = await import('pdfjs-dist')
+  const pdf = await import('pdfjs-dist/legacy/build/pdf.mjs')
   const base = location.origin + '/runtime/'
   pdf.GlobalWorkerOptions.workerSrc = base + 'pdf.worker.min.mjs'
   const chunk = 524288
@@ -57,7 +57,7 @@ export async function openPdf(blob: Blob, { prepareForOcr = false } = {}) {
   }
 }
 export async function extract(page: PDFPageProxy) {
-  const { Util } = await import('pdfjs-dist')
+  const { Util } = await import('pdfjs-dist/legacy/build/pdf.mjs')
   const vp = page.getViewport({ scale: 1 })
   const { items, styles } = await page.getTextContent()
   const spans: Span[] = []

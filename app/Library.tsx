@@ -270,6 +270,16 @@ export function NoteList({
               <Pause />
             </button>
           )}
+          {note.state === 'error' && !note.total && note.store !== 'missing' && (
+            <button
+              className="icon"
+              title="Cihazda tekrar dene"
+              aria-label={note.name + ' dosyasını cihazda tekrar aç'}
+              onClick={() => enqueue(note)}
+            >
+              <RefreshCw />
+            </button>
+          )}
           {note.state === 'paused' && note.store !== 'missing' && (
             <button className="icon" title="Devam et" onClick={() => enqueue(note)}>
               <Play />
@@ -282,6 +292,16 @@ export function NoteList({
       ))}
     </div>
   )
+}
+function openingError(message: string) {
+  if (/withResolvers|getOrInsert|Promise\.try|is not a function/i.test(message))
+    return 'Tarayıcının PDF okuyucusu başlatılamadı. Sayfayı yenileyip cihazda tekrar dene. Sorun sürerse tarayıcıyı güncelle.'
+  if (/password/i.test(message)) return 'PDF parola korumalı. Parolasız bir kopyasını seç.'
+  if (/Invalid PDF|Missing PDF|corrupt|empty PDF/i.test(message))
+    return 'PDF eksik veya bozuk görünüyor. Dosyayı tekrar indirip açmayı dene.'
+  if (/worker|chunkload|fetch|importing a module/i.test(message))
+    return 'PDF okuyucusu yüklenemedi. Bağlantını kontrol et ve sayfayı yenile.'
+  return message
 }
 export function Manage({
   note,
@@ -324,7 +344,17 @@ export function Manage({
       {note.store === 'missing' && (
         <p>Aynı içeriğe sahip orijinali seçerek bağlantıları geri yükle.</p>
       )}
-      {note.error && <p role="alert">{note.error}</p>}
+      {note.error && (
+        <div role="alert">
+          <p>{openingError(note.error)}</p>
+          {note.error !== openingError(note.error) && (
+            <details>
+              <summary>Hata ayrıntısı</summary>
+              <small style={{ overflowWrap: 'anywhere' }}>{note.error}</small>
+            </details>
+          )}
+        </div>
+      )}
       {Object.entries(note.failures).map(([page, message]) => (
         <div className="row between" key={page}>
           s. {page} · {message}
@@ -346,7 +376,11 @@ export function Manage({
             className="outline"
             onClick={() => (note.state === 'indexing' ? pause(note.id) : enqueue(note))}
           >
-            {note.state === 'indexing' ? 'Duraklat' : 'İşlemeyi sürdür'}
+            {note.state === 'indexing'
+              ? 'Duraklat'
+              : note.state === 'error' && !note.total
+                ? 'Cihazda tekrar dene'
+                : 'İşlemeyi sürdür'}
           </button>
         )}
         <button className="outline" onClick={replace}>

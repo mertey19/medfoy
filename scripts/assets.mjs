@@ -1,5 +1,6 @@
-import { cpSync, existsSync, mkdirSync, readdirSync } from 'node:fs'
+import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { build } from 'esbuild'
+import pdfLoader from './pdf-loader.cjs'
 const path = 'public/runtime/'
 mkdirSync(path, { recursive: true })
 for (const name of ['Atlas', 'Atolye'])
@@ -7,7 +8,11 @@ for (const name of ['Atlas', 'Atolye'])
 function copy(from, to) {
   cpSync('node_modules/' + from, path + to, { recursive: true })
 }
-copy('pdfjs-dist/build/pdf.worker.min.mjs', 'pdf.worker.min.mjs')
+writeFileSync(
+  path + 'pdf.worker.min.mjs',
+  pdfLoader.compatibility +
+    readFileSync('node_modules/pdfjs-dist/legacy/build/pdf.worker.min.mjs', 'utf8'),
+)
 for (const name of ['cmaps', 'standard_fonts', 'wasm', 'iccs']) copy('pdfjs-dist/' + name, name)
 copy('tesseract.js/dist/worker.min.js', 'ocr/worker.min.js')
 for (const name of readdirSync('node_modules/tesseract.js-core').filter((n) =>

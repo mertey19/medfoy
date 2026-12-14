@@ -10,7 +10,29 @@ module.exports = function preparePdfReader(source) {
   const frames = 'useRequestAnimationFrame: !intentPrint,'
   if (source.split(frames).length !== 2)
     throw Error('Review PDF.js render scheduling after the dependency update')
-  return source
-    .replace(target, 'intentState.opListReadCapability?.reject(reason);\n' + target)
-    .replace(frames, 'useRequestAnimationFrame: !intentPrint && !canvas?.dataset?.medfoyScan,')
+  return (
+    module.exports.compatibility +
+    source
+      .replace(target, 'intentState.opListReadCapability?.reject(reason);\n' + target)
+      .replace(frames, 'useRequestAnimationFrame: !intentPrint && !canvas?.dataset?.medfoyScan,')
+  )
 }
+
+// The legacy PDF.js distribution covers newer Map and binary APIs but
+// still assumes Promise.withResolvers. Install it before either realm runs.
+function installPromiseResolvers() {
+  if (typeof Promise.withResolvers === 'function') return
+  Object.defineProperty(Promise, 'withResolvers', {
+    configurable: true,
+    writable: true,
+    value: function withResolvers() {
+      let resolve, reject
+      const promise = new this((yes, no) => {
+        resolve = yes
+        reject = no
+      })
+      return { promise, resolve, reject }
+    },
+  })
+}
+module.exports.compatibility = '(' + installPromiseResolvers.toString() + ')();\n'

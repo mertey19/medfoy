@@ -3,6 +3,7 @@ import type { PDFPageProxy } from 'pdfjs-dist'
 import { all, type Box } from './types'
 import { bitmap, canvasOf, extract, raster, type Span } from './pdf'
 import { box, merge } from './geometry'
+import { isolateLabels, maskNativeText } from './scan-labels'
 import { normalize } from './terms'
 
 let engine: Promise<OCRWorker> | undefined
@@ -72,7 +73,7 @@ export function selectCanvas(c: HTMLCanvasElement, r: Box) {
   return dest
 }
 export async function imageRegions(p: PDFPageProxy) {
-  const { OPS, Util } = await import('pdfjs-dist')
+  const { OPS, Util } = await import('pdfjs-dist/legacy/build/pdf.mjs')
   const { fnArray, argsArray } = await p.getOperatorList()
   const vp = p.getViewport({ scale: 1 })
   let m: number[] = vp.transform
@@ -191,8 +192,14 @@ export function reduceTexture(image: ImageData) {
     }
 }
 
-async function readFigure(c: HTMLCanvasElement, area: Box, labels: Map<string, Span[]>) {
+async function readFigure(
+  c: HTMLCanvasElement,
+  area: Box,
+  labels: Map<string, Span[]>,
+  native?: Span[],
+) {
   const ctx = c.getContext('2d')!
+  if (native) maskNativeText(c, native)
   const image = ctx.getImageData(0, 0, c.width, c.height)
   // Lectures often repeat a logo or a labelled figure. Match the rendered pixels
   // including overlaid text, and the exact crop since spans use page coordinates.
@@ -211,7 +218,8 @@ async function readFigure(c: HTMLCanvasElement, area: Box, labels: Map<string, S
     const cached = labels.get(key)
     if (cached) return cached
   }
-  reduceTexture(image)
+  if (native) isolateLabels(image)
+  else reduceTexture(image)
   ctx.putImageData(image, 0, 0)
   const { spans } = await readText(c, area)
   if (key && spans.length <= 100) {
@@ -237,12 +245,15 @@ export async function scanPage(p: PDFPageProxy, labels: Map<string, Span[]>) {
   let images = await imageRegions(p)
   if (images.length || !m.spans.length) {
     const large = images.some((r) => r.width * r.height > 0.78) || !images.length
-    const areas = large || images.length > 5 ? [all] : images
+    // A collage with an existing text layer needs only one render and one
+    // OCR pass. Full-page scans and single figures keep their native detail.
+    const collage = !large && images.length > 2 && m.spans.length >= 5
+    const areas = large || collage || images.length > 5 ? [all] : images
     for (const area of areas) {
       const c = await raster(p, area === all ? 1550 : 950, area, 0, 2_200_000, 'scan')
       try {
         const detected = large ? patches(c, m.spans) : []
-        const spans = await readFigure(c, area, labels)
+        const spans = await readFigure(c, area, labels, collage ? m.spans : undefined)
         if (large)
           images = [
             ...images.filter((r) => r.width * r.height <= 0.78),

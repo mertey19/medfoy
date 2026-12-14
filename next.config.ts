@@ -7,7 +7,7 @@ const config: NextConfig = {
   webpack(config, { isServer }) {
     if (!isServer)
       config.module.rules.push({
-        test: /pdfjs-dist[\\/]build[\\/]pdf\.mjs$/,
+        test: /pdfjs-dist[\\/]legacy[\\/]build[\\/]pdf\.mjs$/,
         enforce: 'pre',
         loader: path.resolve('scripts/pdf-loader.cjs'),
       })
