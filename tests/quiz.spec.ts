@@ -208,9 +208,18 @@ test('Gerçek MiniLM ile yüklemeden sınav sonucuna, çevrimdışı devam ve PD
   await expect(source(page)).toHaveCount(0)
   const retry = await session(page)
   expect(retry.feedback).toBe('immediate')
+  // A saved question must work immediately, even if the offline install is still running.
+  await context.setOffline(true)
   await options(page).first().click()
   await checkFeedback(page, retry, 0, 0)
+  await context.setOffline(false)
   await btn(page, 'Sınavlarım').click()
+  // Generating a new exam after a reload also needs the model runtime in the offline cache.
+  if (process.env.PROD) {
+    await expect(page.getByText('Çevrimdışı bileşenler hazır.', { exact: true })).toBeVisible({
+      timeout: 80000,
+    })
+  }
   await context.setOffline(true)
   await page.getByRole('radio', { name: 'Sınav sonunda' }).check()
   await btn(page, '20').click()
@@ -232,13 +241,7 @@ test('Gerçek MiniLM ile yüklemeden sınav sonucuna, çevrimdışı devam ve PD
   await btn(page, 'Sınavı bitir').click()
   await btn(page, 'Boşlarla bitir').click()
   await checkFeedback(page, exam, 0, 0)
-  await context.setOffline(false)
   if (process.env.PROD) {
-    await btn(page, 'Sınavlarım').click()
-    await expect(page.getByText('Çevrimdışı bileşenler hazır.', { exact: true })).toBeVisible({
-      timeout: 80000,
-    })
-    await context.setOffline(true)
     await page.reload()
     await btn(page, 'Sınav oluştur').click()
     await btn(page, '5').click()
