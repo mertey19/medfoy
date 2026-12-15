@@ -1,0 +1,140 @@
+.panel {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  padding: 16px 18px;
+  margin: 16px 0 22px;
+  min-width: 0;
+  color: var(--ink);
+}
+.panel p {
+  font-size: 13px;
+  line-height: 1.5;
+  margin: 6px 0 0;
+}
+.heading,
+.name,
+.ranges,
+.pages > div {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.panel svg {
+  color: var(--green);
+  width: 16px;
+  height: 16px;
+}
+.heading svg {
+  width: 20px;
+  height: 20px;
+}
+.heading h2 {
+  font-size: 17px;
+}
+.heading small {
+  margin-left: auto;
+  white-space: nowrap;
+}
+.document {
+  margin-top: 12px;
+  border-top: 1px solid var(--line);
+  padding-top: 10px;
+}
+.name strong {
+  font-size: 14px;
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.name button {
+  flex: none;
+  font-size: 12px;
+  padding: 6px 2px 6px 6px;
+  gap: 3px;
+}
+.ranges,
+.pages > div {
+  flex-wrap: wrap;
+  margin-top: 7px;
+}
+.ranges button,
+.pages button {
+  min-height: 36px;
+  background: var(--soft);
+  border: 1px solid transparent;
+  font-size: 13px;
+  padding: 7px 10px;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.panel button.inferred {
+  border: 1px dashed var(--green);
+  background: var(--surface);
+}
+.ranges span,
+.pages span {
+  color: var(--secondary);
+  font-size: 12px;
+  font-weight: 460;
+}
+.pages > div {
+  padding: 10px;
+  border-radius: 10px;
+  background: var(--wash);
+  gap: 5px;
+}
+.pages button {
+  background: var(--surface);
+  min-height: 34px;
+}
+.ranges button:hover,
+.pages button:hover {
+  border: 1px solid var(--green);
+}
+.panel details {
+  padding-top: 10px;
+  margin-top: 10px;
+  border-top: 1px solid var(--line);
+}
+.panel summary,
+.toggle {
+  cursor: pointer;
+  padding: 5px 0;
+  font-size: 13px;
+  font-weight: 590;
+  color: var(--green);
+}
+.toggle {
+  margin-top: 10px;
+}
+@media (max-width: 560px) {
+  .panel {
+    padding: 13px;
+  }
+  .heading h2 {
+    font-size: 16px;
+  }
+  .name {
+    flex-wrap: wrap;
+    gap: 5px;
+  }
+  .name strong {
+    flex: 1 1 60%;
+    font-size: 13px;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  .name button {
+    margin-left: auto;
+    min-height: 40px;
+  }
+  .pages > div {
+    padding: 7px;
+  }
+  .ranges button,
+  .pages button {
+    min-height: 40px;
+  }
+}

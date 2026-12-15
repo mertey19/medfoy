@@ -59,7 +59,7 @@ const filler = new Set(
 )
 const suffix =
   /(?:lar|ler)(?:i|in|inin|ina|ine|inda|inde|indan|inden|dan|den|da|de|daki|deki|ini|la|le)?$|(?:s?[iu]n[iu]n|s?[iu]n(?:da|de|dan|den|daki|deki|a|e)|[dt]aki|[dt]eki|[dt]an|[dt]en|[dt]a|[dt]e|yla|yle|ya|ye|nin|nun|si|su|yi|yu|ni|nu|in|un|dir|tir|dur|tur|mekte|makta|mesi|masi|meyi|mayi|iyor|uyor|n?mis|n?mus|an|en)$/
-function forms(word: string) {
+export function forms(word: string) {
   const keys = new Set<string>()
   if (word.length < 3 || filler.has(word)) return keys
   const add = (s: string) => {
@@ -86,7 +86,7 @@ function forms(word: string) {
   return keys
 }
 
-function tokens(normalized: string) {
+export function tokens(normalized: string) {
   return normalized
     .replace(
       /\b(yemek borusu|kalin bagirsak|yalanci zar|yutma guclugu|iyi huylu|kotu huylu)/g,

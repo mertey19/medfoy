@@ -159,7 +159,33 @@ def semantic_search():
     c.save()
 
 
+def topic_search():
+    c = start(tmp / "takvim.pdf")
+    write(c, 48, 68, "Güneş saati", 29, "Bold")
+    write(c, 48, 162, "Mermer kadran üzerinde gölge çizgileri bulunur.")
+    c.showPage()
+    write(c, 48, 160, "Bu mermer kadran üzerine yönler işlenir.")
+    c.showPage()
+    write(c, 48, 68, "Deniz fenerleri", 29, "Bold")
+    write(c, 48, 160, "Bu mermer kadran iskelede sergilenir.")
+    c.showPage()
+    write(c, 48, 68, "Güneş saati çeşitleri", 29, "Bold")
+    write(c, 48, 170, "Sergide yatay ve düşey modeller var.")
+    c.showPage()
+    c.save()
+    c = start(tmp / "bahce.pdf")
+    write(c, 48, 150, "Güneş saati botanik bahçesinde yer alır.")
+    c.showPage()
+    write(c, 48, 68, "1. Hangisi avludadır?")
+    write(c, 48, 154, "A) Güneş saati")
+    write(c, 48, 218, "B) Korkuluk")
+    write(c, 48, 280, "C) Sandalye")
+    c.showPage()
+    c.save()
+
+
 if __name__ == "__main__":
+    topic_search()
     semantic_search()
     sample()
     question()

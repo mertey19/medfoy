@@ -76,6 +76,18 @@ export type Hit = {
   question?: boolean
 }
 export type ReaderTarget = { id: string; hash: string; page: number; block?: Block }
+export type TopicEvidence = 'term' | 'related' | 'continuation' | 'mention'
+export type TopicRange = {
+  start: number
+  evidence: TopicEvidence[]
+}
+export type TopicResult = {
+  documentId: string
+  hash: string
+  revision?: number
+  ranges: TopicRange[]
+}
+export type SearchResults = { hits: Hit[]; topics: TopicResult[] }
 export type Study = {
   id: string
   query: string

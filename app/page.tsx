@@ -37,10 +37,12 @@ import { addNote, resume } from '@/lib/ingest'
 import { search } from '@/lib/search'
 import { modelScores } from '@/lib/models'
 import { SearchModel, useModelIndex } from './Models'
+import { TopicRanges } from './TopicRanges'
 import {
   blank,
   type Note,
   type Hit,
+  type TopicResult,
   type ReaderTarget,
   type Scan,
   type Study,
@@ -80,7 +82,7 @@ const searchTabs = [
     storedId: 1,
     label: 'Notlarımda bul',
     placeholder: 'Bir terim veya konu yaz…',
-    description: 'Bir terim yaz veya hatırladığın şeklin sayfadaki yerini tarif et.',
+    description: 'Konu yazıp sayfa aralıklarını bul veya bir şeklin yerini tarif et.',
     Icon: Search,
   },
   {
@@ -140,6 +142,7 @@ export default function Home() {
   const [hintOnly, setHintOnly] = useState(false)
   const [showQuestionStem, setShowQuestionStem] = useState(false)
   const [hits, setHits] = useState<Hit[]>([])
+  const [topics, setTopics] = useState<TopicResult[]>([])
   const [isSearching, setIsSearching] = useState(false)
   const [hasSearched, setHasSearched] = useState(false)
   const [selectedHitIndex, setSelectedHitIndex] = useState(0)
@@ -269,6 +272,7 @@ export default function Home() {
     searchRequestId.current++
     setIsSearching(false)
     setHits([])
+    setTopics([])
     setHasSearched(false)
     setSelectedHitIndex(0)
     setReaderTarget(undefined)
@@ -503,6 +507,7 @@ export default function Home() {
     searchStartedAt.current = performance.mark('medfoy:search').startTime
     const requestId = ++searchRequestId.current
     setHits([])
+    setTopics([])
     setReaderTarget(undefined)
     setSelectedHitIndex(0)
     setIsSearching(true)
@@ -525,13 +530,14 @@ export default function Home() {
           'Yerel model yanıt vermedi. Mevcut dizinle arandı. Ayarlardan dizini güncelleyebilirsin.',
         )
       // Rank once so the highlighted source, history and saved item always agree.
-      const results = await search({
+      const { hits: results, topics: ranges } = await search({
         ...searchOptions,
         similarities: text.status === 'fulfilled' ? text.value : undefined,
         boosts: vision.status === 'fulfilled' ? vision.value : undefined,
       })
       if (searchRequestId.current !== requestId) return
       setHits(results)
+      setTopics(ranges ?? [])
       setHasSearched(true)
       await db.history.put(createStudyRecord(results[0]))
     } catch (e) {
@@ -597,6 +603,16 @@ export default function Home() {
     setHasSearched(true)
   }
   const hideSource = hintOnly && searchMode === 'option' && !sourceRevealed
+  const notesById = new Map(scopedNotes.map((note) => [note.id, note]))
+  const topicNotes = topics.flatMap((result) => {
+    const note = notesById.get(result.documentId)
+    return note &&
+      note.hash === result.hash &&
+      note.textRevision === result.revision &&
+      note.store !== 'missing'
+      ? [{ note, ranges: result.ranges }]
+      : []
+  })
   const questionIndex = hits.findIndex((hit) => hit.question)
   const lessonIndex = hits.findIndex((hit) => !hit.question && !!hit.block.text)
   function selectSource(index: number) {
@@ -1055,7 +1071,15 @@ export default function Home() {
                       tekrar ara.
                     </p>
                   )}
-                  {hasSearched && !selectedBlock && (
+                  {hasSearched && topicNotes.length > 0 && !hideSource && (
+                    <TopicRanges documents={topicNotes} open={setReaderTarget} />
+                  )}
+                  {hasSearched && !selectedBlock && topicNotes.length > 0 && hideSource && (
+                    <button className="outline" onClick={() => setSourceRevealed(true)}>
+                      Konu aralıklarını göster
+                    </button>
+                  )}
+                  {hasSearched && !selectedBlock && topicNotes.length === 0 && (
                     <div className="message">
                       <FileSearch />
                       <h2>Eşleşme bulunamadı</h2>

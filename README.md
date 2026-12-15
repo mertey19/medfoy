@@ -34,7 +34,11 @@ Bir de [örnek soruyu](public/samples/Soru.png) yapıştırıp **Tüm soruyu oku
 
 ## Konuyu kendi kelimelerinle ara
 
-Not ekledikten sonra arama kutusunun altındaki **Anlam araması** düğmesini aç. **İndir ve etkinleştir** ile çok dilli MiniLM modeli bir kez indirilir (yaklaşık 137 MB). İndirme isteğe bağlıdır. Metin araması kurulum sırasında da çalışır.
+**Notlarımda bul** sekmesine kısa bir konu yaz. **Tüm kütüphane** seçiliyken **Konu aralıkları** her hazır ders notunda konunun işlendiği sayfaları gruplar. Aralığa dokununca ilk sayfa açılır. **Sayfalar** ile doğrudan istediğin sayfaya gidebilirsin. Kapsamı bir dersle veya belge grubuyla da sınırlayabilirsin.
+
+Konu adı tekrar edilmediğinde MedFöy başlıkları, birbirini izleyen sayfalardaki anlatımı ve belgelerin paylaştığı ayırt edici terimleri değerlendirir. **Olası devam** ve **Benzer bağlam** birer tahmindir. Kesik çizgili sonuçları asıl sayfadan kontrol et. Kısa değinmeler ayrı listelenir. Metni okunamayan sayfalar ve sınavlar aralıklara eklenmez. Bu işlem cihazda çalışır ve ek indirme gerektirmez.
+
+Anlam aramasını da kullanmak istersen arama kutusunun altındaki **Anlam araması** düğmesini aç. **İndir ve etkinleştir** ile çok dilli MiniLM modeli bir kez indirilir (yaklaşık 137 MB). İndirme isteğe bağlıdır. Metin araması kurulum sırasında da çalışır.
 
 Arama hem ifadeyi hem de benzer anlam taşıyan bölümleri değerlendirir. **Anlamca benzer** etiketli sonuç bir adaydır. Kaynağı açıp bağlamı kontrol et. Notun içinde çıkmış sorular da varsa **Soru sayfası** ve **Konu anlatımı** arasında geçiş yapabilirsin.
 
