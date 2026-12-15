@@ -103,6 +103,7 @@ function cosine(a: Float32Array, b: Float32Array) {
 type Job = {
   kind: Model
   phrases?: string[]
+  warm?: boolean
   download?: boolean
   id?: string
   doc?: string
@@ -158,7 +159,7 @@ async function indexPage(encode: Encode, key: string, data: Job) {
 async function work(data: Job) {
   const { kind, id, doc, ids, query } = data
   const encode = await (models[kind] ??= load(kind, !!data.download, data.job))
-  if (data.download) return true
+  if (data.download || data.warm) return true
   if (kind === 'text' && data.phrases) return encode(data.phrases)
   if (kind === 'text' && data.page) return indexPage(encode, data.page, data)
   if (id && doc) {

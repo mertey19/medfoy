@@ -3,9 +3,13 @@ self.addEventListener('install', (event) => {
   event.waitUntil(
     (async () => {
       const cache = await caches.open(key)
-      for (let i = 0; i < urls.length; i += 12)
+      // Each build has its own UUID. Keep complete batches from an interrupted
+      // install of this build without mixing in files from an older release.
+      const stored = new Set((await cache.keys()).map((request) => request.url))
+      const pending = urls.filter((url) => !stored.has(new URL(url, self.location.origin).href))
+      for (let i = 0; i < pending.length; i += 12)
         await cache.addAll(
-          urls.slice(i, i + 12).map((url) => new Request(url, { cache: 'reload' })),
+          pending.slice(i, i + 12).map((url) => new Request(url, { cache: 'reload' })),
         )
       await self.skipWaiting()
     })(),

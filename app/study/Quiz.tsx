@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import {
   BookOpen,
@@ -13,7 +13,7 @@ import {
 } from 'lucide-react'
 import { db } from '@/lib/database'
 import { addNote, enqueue } from '@/lib/ingest'
-import { clearModel, models } from '@/lib/models'
+import { clearModel, models, warmQuizWorker } from '@/lib/models'
 import { errorText, pageKey, type Note } from '@/lib/types'
 import { grade, maxQuestions, questionView, validCount } from '@/lib/quiz'
 import { verifyFragment } from '@/lib/quiz-source'
@@ -28,6 +28,25 @@ import {
 } from '@/lib/quiz-session'
 import { DocSelect, Heading, useDesk, type Screen } from './Desk'
 import styles from './Quiz.module.css'
+
+function watchOfflineSetup(update: () => void) {
+  navigator.serviceWorker?.addEventListener('controllerchange', update)
+  window.addEventListener('online', update)
+  window.addEventListener('offline', update)
+  return () => {
+    navigator.serviceWorker?.removeEventListener('controllerchange', update)
+    window.removeEventListener('online', update)
+    window.removeEventListener('offline', update)
+  }
+}
+
+function offlineStatus() {
+  if (navigator.serviceWorker?.controller) return 'Çevrimdışı bileşenler hazır.'
+  if (!navigator.serviceWorker) return 'Bu tarayıcıda çevrimdışı kurulum desteklenmiyor.'
+  return navigator.onLine
+    ? 'Çevrimdışı kurulum bitene kadar bağlantını açık tut.'
+    : 'Çevrimdışı kurulumu tamamlamak için internete bağlan.'
+}
 
 export function Quiz({ screen }: { screen: Screen }) {
   const { notes, notify } = useDesk()
@@ -53,6 +72,10 @@ export function Quiz({ screen }: { screen: Screen }) {
     [],
   )
   const valid = validCount(Number(count))
+  const availability = useSyncExternalStore(watchOfflineSetup, offlineStatus, () => '')
+  useEffect(() => {
+    if (session?.id && !session.done && model && model !== 'new') void warmQuizWorker()
+  }, [session?.id, session?.done, model])
   useEffect(() => () => task.current?.abort(), [])
   function fail(e: unknown) {
     setError(errorText(e))
@@ -217,6 +240,7 @@ export function Quiz({ screen }: { screen: Screen }) {
                     : ''}
                   Notun ve yanıtların cihazında kalır. Her not için son sınav saklanır.
                 </small>
+                {model && model !== 'new' && <small role="status">{availability}</small>}
                 {model === 'quiz' && (
                   <button
                     onClick={async () => {

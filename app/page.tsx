@@ -249,13 +249,27 @@ export default function Home() {
       if (controlled) setNotice('Yeni sürüm hazır. Çalışmanı kaydedince sayfayı yenileyebilirsin.')
       controlled = true
     }
-    if (process.env.NODE_ENV === 'production' && workers) {
-      workers.addEventListener('controllerchange', onUpdate)
-      navigator.serviceWorker
+    const installShell = () => {
+      workers
         .register('/sw.js', { updateViaCache: 'none' })
         .catch(() => setNotice('Çevrimdışı bileşenler yüklenemedi.'))
     }
+    let reconnect: ReturnType<typeof setTimeout> | undefined
+    const retryShell = () => {
+      clearTimeout(reconnect)
+      // An interrupted first install can still be transitioning to redundant.
+      reconnect = setTimeout(() => {
+        if (!workers.controller && navigator.onLine) installShell()
+      }, 1000)
+    }
+    if (process.env.NODE_ENV === 'production' && workers) {
+      workers.addEventListener('controllerchange', onUpdate)
+      window.addEventListener('online', retryShell)
+      if (navigator.onLine) installShell()
+    }
     return () => {
+      clearTimeout(reconnect)
+      window.removeEventListener('online', retryShell)
       workers?.removeEventListener('controllerchange', onUpdate)
       document.removeEventListener('visibilitychange', recoverImports)
       window.removeEventListener('pageshow', recoverImports)

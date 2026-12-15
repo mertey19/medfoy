@@ -56,6 +56,40 @@ test('Yetersiz kaynak, sayı sınırları ve model indirilemediğinde yerel notu
   await expect(page.getByText(/13\/13 sayfa hazır/).first()).toBeVisible()
 })
 
+test('İlk çevrimdışı kurulum yarıda kesilirse bağlantı dönünce tamamlanır', async ({
+  page,
+  context,
+}) => {
+  test.skip(!process.env.PROD, 'Üretim paketi gerekli')
+  let manifests = 0,
+    workers = 0
+  await context.route('**/manifest.webmanifest', (route) => {
+    if (route.request().serviceWorker()) manifests++
+    return route.continue()
+  })
+  await context.route('**/runtime/vectors.js', (route) => {
+    if (route.request().serviceWorker() && ++workers === 1)
+      return route.abort('internetdisconnected')
+    return route.continue()
+  })
+  await setup(page)
+  await expect.poll(() => workers, { timeout: 30000 }).toBe(1)
+  await context.setOffline(true)
+  await page.waitForFunction(
+    async () => !(await navigator.serviceWorker.getRegistration())?.installing,
+  )
+  expect(await page.evaluate(() => !!navigator.serviceWorker.controller)).toBe(false)
+  await context.setOffline(false)
+  await page.waitForFunction(() => !!navigator.serviceWorker.controller, undefined, {
+    timeout: 55000,
+  })
+  expect(workers).toBe(2)
+  expect(manifests).toBe(1)
+  await context.setOffline(true)
+  await page.reload()
+  await expect(btn(page, 'Sınav oluştur')).toBeVisible()
+})
+
 test('Gerçek MiniLM ile yüklemeden sınav sonucuna, çevrimdışı devam ve PDF kaynağı', async ({
   page,
   context,
@@ -135,4 +169,16 @@ test('Gerçek MiniLM ile yüklemeden sınav sonucuna, çevrimdışı devam ve PD
   await expect(options(page)).toHaveCount(4, { timeout: 35000 })
   await expect(page.getByText(/20 sorudan .* yeterli kaynak bulundu/)).toBeVisible()
   await context.setOffline(false)
+  if (process.env.PROD) {
+    await btn(page, 'Sınavlarım').click()
+    await expect(page.getByText('Çevrimdışı bileşenler hazır.', { exact: true })).toBeVisible({
+      timeout: 80000,
+    })
+    await context.setOffline(true)
+    await page.reload()
+    await btn(page, 'Sınav oluştur').click()
+    await btn(page, '5').click()
+    await btn(page, 'Sınavı hazırla').click()
+    await expect(page.getByText('Soru 1 / 5')).toBeVisible({ timeout: 35000 })
+  }
 })

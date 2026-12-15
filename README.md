@@ -38,7 +38,9 @@ Bir de [örnek soruyu](public/samples/Soru.png) yapıştırıp **Tüm soruyu oku
 
 İlk kullanımda çok dilli MiniLM modeli Hugging Face üzerinden indirilir (yaklaşık 137 MB). Model cihazında çalışır. Sınav için ücretli API gerekmez ve PDF içeriği model sağlayıcısına gönderilmez. Model, nottaki cümlelerle kavramları karşılaştırır ve aynı nottan dört seçenek bulur. Yeterli okunaklı kaynak yoksa soru sayısı azalabilir.
 
-Bu tarayıcıda her notun son sınavı saklanır. Kaldığın yerden devam edebilir, sınav sonunda **Kaynağı aç** ile doğru yanıtı slaytta inceleyebilir ve yanlış veya boş bıraktığın soruları tekrar çözebilirsin. Cevap anahtarı taranan metne dayanır. Özellikle görsel sayfalarda OCR hatası olabileceği için özgün sayfayı kontrol et.
+Bu tarayıcıda her notun son sınavı saklanır. Kaldığın yerden devam edebilir, sınav sonunda **Kaynağı aç** ile doğru yanıtı slaytta inceleyebilir ve yanlış veya boş bıraktığın soruları tekrar çözebilirsin. Çevrimdışı çalışmak için ilk sınavı hazırladıktan sonra **Sınavlarım** bölümünde “Çevrimdışı bileşenler hazır” yazısını bekle.
+
+Cevap anahtarı taranan metne dayanır. Özellikle görsel sayfalarda OCR hatası olabileceği için özgün sayfayı kontrol et.
 
 ## Konuyu kendi kelimelerinle ara
 

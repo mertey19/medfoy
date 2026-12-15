@@ -46,17 +46,35 @@ function job<T = Record<string, number>>(
         // Release the WASM heap on idle phones. Weights stay in the browser cache.
         if (!waiting.size) idleTimer = setTimeout(() => closeWorker('Model kapatıldı.'), 90000)
       }
-      w.onerror = () => closeWorker('Model işçisi kapandı.')
+      w.onerror = () =>
+        closeWorker(
+          navigator.onLine
+            ? 'Model başlatılamadı. Sayfayı yenileyip tekrar dene.'
+            : 'Çevrimdışı kurulum tamamlanmadı. İnternete bağlanıp yeniden dene.',
+        )
     }
     const id = ++seq
     waiting.set(id, { resolve: (value) => resolve(value as T), reject, progress })
     w.postMessage({ ...data, job: id })
   })
 }
+// A resumed quiz may have cached weights but no controlling service worker
+// yet. Load the runtime while online in that short window. Never fetch weights.
+export async function warmQuizWorker() {
+  if (w || !navigator.onLine || navigator.serviceWorker?.controller) return
+  try {
+    await job({ kind: 'text', warm: true })
+  } catch {
+    // Opening a saved quiz doesn't depend on the model. A new quiz retries it.
+    return
+  }
+}
+
 // Installation is independent of the search index. A quiz must never start
 // indexing other documents or put any user text in a download request.
 export async function prepareQuizModel(progress: (v: string) => void) {
   if ((await db.prefs.get('text')) || (await db.prefs.get('quiz-model'))) return
+  if (!navigator.onLine) throw Error('İlk sınavda MiniLM modelini indirmek için internete bağlan.')
   await room(models.text.size * 1e6)
   progress('MiniLM indiriliyor…')
   await job({ kind: 'text', download: true }, progress)
