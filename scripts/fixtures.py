@@ -141,7 +141,26 @@ def print_columns():
     c.save()
 
 
+def semantic_search():
+    c = start(tmp / "meaning.pdf")
+    write(c, 48, 70, "Ulaşım", 28, "Bold")
+    write(c, 48, 152, "Tren istasyonu belediye binasının karşısındadır.")
+    write(c, 48, 210, "Geceleri son otobüs saat onda kalkar.")
+    c.showPage()
+    write(c, 48, 70, "Gökyüzü gözlemi", 28, "Bold")
+    write(c, 48, 152, "Yıldız haritasındaki mavi çizgiler takımyıldızları birleştirir.")
+    write(c, 48, 210, "Güneş batınca gökyüzünde binlerce yıldız görünür.")
+    c.showPage()
+    write(c, 48, 70, "3. Aşağıdakilerden hangisi doğrudur?")
+    write(c, 48, 142, "A) Gece son otobüs çalışmaz.")
+    write(c, 48, 210, "B) Yıldız haritasındaki mavi çizgiler pusulayı gösterir.")
+    write(c, 48, 278, "C) Peronlar binaya bitişiktir.")
+    c.showPage()
+    c.save()
+
+
 if __name__ == "__main__":
+    semantic_search()
     sample()
     question()
     print_columns()

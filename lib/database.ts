@@ -17,7 +17,10 @@ export const db = new Dexie('medfoy-1') as Dexie & {
   history: Table<Study, string>
   saved: Table<Study, string>
   prefs: Table<{ key: string; value: string }, string>
-  vectors: Table<{ id: string; documentId: string; value: Float32Array }, string>
+  vectors: Table<
+    { id: string; documentId: string; value: Float32Array; evidenceIds?: string[] },
+    string
+  >
 }
 db.version(1).stores({
   notes: 'id,&hash,created',
@@ -39,3 +42,17 @@ db.version(2).stores({
   jobs: 'id',
   outbox: 'id,user,team',
 })
+
+export const vectorPage = (key: string) => 'text:page:' + key
+
+// Call in the same transaction as the corrected page. A concurrent inference
+// checks the revision again before writing its results.
+export async function invalidateTextIndex(scan: Scan) {
+  await db.vectors.delete(vectorPage(scan.key))
+  await db.notes
+    .where('id')
+    .equals(scan.documentId)
+    .modify((note) => {
+      note.textRevision = (note.textRevision ?? 0) + 1
+    })
+}

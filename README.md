@@ -32,6 +32,12 @@ npm start -- --port 3100
 
 Bir de [örnek soruyu](public/samples/Soru.png) yapıştırıp **Tüm soruyu oku** seçeneğini dene. Kaydetmeden önce uygulamanın okuduğu soru kökünü ve şıkları görselle karşılaştır.
 
+## Konuyu kendi kelimelerinle ara
+
+Not ekledikten sonra arama kutusunun altındaki **Anlam araması** düğmesini aç. **İndir ve etkinleştir** ile çok dilli MiniLM modeli bir kez indirilir (yaklaşık 137 MB). İndirme isteğe bağlıdır. Metin araması kurulum sırasında da çalışır.
+
+Arama hem ifadeyi hem de benzer anlam taşıyan bölümleri değerlendirir. **Anlamca benzer** etiketli sonuç bir adaydır. Kaynağı açıp bağlamı kontrol et. Notun içinde çıkmış sorular da varsa **Soru sayfası** ve **Konu anlatımı** arasında geçiş yapabilirsin.
+
 ## Bir kelime değişince
 
 Ders notunda “görülür”, şıkta “görülmez” yazıyorsa **Şık Otopsisi** iki cümle arasındaki farkı işaretler. Soru “Hangisi yanlıştır?” diye soruyorsa bu fark özellikle önemli. Şıkkın altındaki kaynağa tıklayıp cümleyi sayfanın tamamıyla birlikte okuyabilirsin.

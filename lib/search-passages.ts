@@ -38,6 +38,45 @@ function continues(a: Block, b: Block) {
   )
 }
 
+// Use the same boundaries for embedding and highlighting. A wrapped sentence
+// is one passage, but a new column, heading or answer option is never part of it.
+export function semanticPassages(blocks: Block[]) {
+  const groups = new Map<string, Block[]>()
+  const used = new Set<Block>()
+  for (let i = 0; i < blocks.length; i++) {
+    const start = blocks[i]
+    if (used.has(start) || !start.text.trim() || start.regionType === 'picture') continue
+    const group = [start]
+    let last = start
+    let length = start.text.length
+    if (textLine(start)) {
+      for (let j = i + 1; j < Math.min(i + 16, blocks.length) && group.length < 4; j++) {
+        const next = blocks[j]
+        if (used.has(next) || last.parentRegionId !== next.parentRegionId) continue
+        if (!continues(last, next)) {
+          const a = last.rects[0],
+            b = next.rects[0]
+          if (a && b && Math.abs(a.x - b.x) < 0.04 && b.y > a.y) break
+          continue
+        }
+        length += next.text.length + 1
+        if (length > 360) break
+        group.push(next)
+        used.add(next)
+        last = next
+      }
+    }
+    const text = group.map((b) => b.text).join(' ')
+    if (
+      text.length >= 5 &&
+      /\p{L}{3}/u.test(text) &&
+      group.some((b) => b.corrected || b.confidence === null || b.confidence >= 55)
+    )
+      groups.set(start.evidenceId, group)
+  }
+  return groups
+}
+
 // Only extend a source rectangle over contiguous lines in its own column.
 // Keep the original block ID and text for review and quotation checks.
 export function passage(lines: Line[], index: number) {

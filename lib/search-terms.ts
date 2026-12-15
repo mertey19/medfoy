@@ -50,6 +50,14 @@ export function similarity(a: string, b: string) {
   if (Math.min(a.length, b.length) < 5 || Math.abs(a.length - b.length) > 10 || /\d/.test(a + b))
     return 0
   if (negative.test(a) !== negative.test(b)) return 0
+  if (a === 'gorsel' || b === 'gorsel') {
+    const word = a === 'gorsel' ? b : a
+    const spelling = near('goruntu', word)
+    if (spelling) return spelling
+  }
+  const shorter = a.length < b.length ? a : b
+  const longer = a.length < b.length ? b : a
+  if (/(?:da|de|ta|te)$/.test(shorter) && longer === shorter + 'ki') return 0.82
   const simple = near(a, b)
   if (simple) return simple
   if (a[0] !== b[0]) return 0

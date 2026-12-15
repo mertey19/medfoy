@@ -1,4 +1,5 @@
 import { db, room } from './storage'
+import { vectorPage } from './database'
 import { paint } from './pdf'
 import type { Note } from './types'
 export const models = {
@@ -8,40 +9,97 @@ export const models = {
 export type Model = keyof typeof models
 let w: Worker | undefined,
   seq = 0
+let idleTimer: ReturnType<typeof setTimeout> | undefined
 const waiting = new Map<
   number,
-  { resolve: (value: Record<string, number>) => void; reject: (error: Error) => void }
+  {
+    resolve: (value: Record<string, number>) => void
+    reject: (error: Error) => void
+    progress?: (v: string) => void
+  }
 >()
-function job(data: Record<string, unknown>) {
+function closeWorker(message: string) {
+  clearTimeout(idleTimer)
+  for (const p of waiting.values()) p.reject(Error(message))
+  waiting.clear()
+  w?.terminate()
+  w = undefined
+}
+
+function job(data: Record<string, unknown>, progress?: (v: string) => void) {
   return new Promise<Record<string, number>>((resolve, reject) => {
+    clearTimeout(idleTimer)
     if (!w) {
       w = new Worker('/runtime/vectors.js', { type: 'module' })
       w.onmessage = ({ data }) => {
         const p = waiting.get(data.job)
+        if (data.progress) {
+          p?.progress?.(data.progress)
+          return
+        }
         waiting.delete(data.job)
         if (data.error) p?.reject(Error(data.error))
         else p?.resolve(data.value)
+        // Release the WASM heap on idle phones. Weights stay in the browser cache.
+        if (!waiting.size) idleTimer = setTimeout(() => closeWorker('Model kapatıldı.'), 90000)
       }
-      w.onerror = () => {
-        for (const p of waiting.values()) p.reject(Error('Model işçisi kapandı.'))
-        waiting.clear()
-        w?.terminate()
-        w = undefined
-      }
+      w.onerror = () => closeWorker('Model işçisi kapandı.')
     }
     const id = ++seq
-    waiting.set(id, { resolve, reject })
+    waiting.set(id, { resolve, reject, progress })
     w.postMessage({ ...data, job: id })
   })
 }
-export async function buildVectors(kind: Model, progress: (v: string) => void) {
-  const first = !(await db.prefs.get(kind))
-  if (first) {
-    await room(models[kind].size * 1e6)
-    progress('Model indiriliyor…')
-    await job({ kind, download: true })
-    await db.prefs.put({ key: kind, value: 'on' })
+async function indexText(progress: (v: string) => void, signal?: AbortSignal) {
+  const notes = (await db.notes.toArray()).filter(
+    (n) => !n.exam && n.store !== 'missing' && n.state === 'ready',
+  )
+  const total = notes.reduce((sum, n) => sum + n.ready, 0)
+  let count = 0
+  for (const n of notes) {
+    signal?.throwIfAborted()
+    const keys = await db.pages.where('documentId').equals(n.id).primaryKeys()
+    const indexed = new Set(
+      await db.vectors
+        .where('id')
+        .startsWith(vectorPage(n.id + '.'))
+        .primaryKeys(),
+    )
+    // Old one-vector-per-line entries cannot represent wrapped passages.
+    await db.vectors
+      .where('id')
+      .startsWith('text:' + n.id + '.')
+      .delete()
+    for (const key of keys) {
+      signal?.throwIfAborted()
+      if (!indexed.has(vectorPage(key))) {
+        if (!(await db.prefs.get('text'))) throw Error('Model kapatıldı.')
+        const current = await db.notes.get(n.id)
+        if (!current || current.hash !== n.hash || current.textRevision !== n.textRevision) break
+        progress(count + '/' + total + ' sayfa hazırlanıyor')
+        await job({ kind: 'text', doc: n.id, page: key, hash: n.hash, revision: n.textRevision })
+      }
+      count++
+    }
   }
+  return count
+}
+
+export async function buildVectors(
+  kind: Model,
+  progress: (v: string) => void,
+  options: { automatic?: boolean; signal?: AbortSignal } = {},
+) {
+  const first = !(await db.prefs.get(kind))
+  if (options.automatic) {
+    if (kind !== 'text' || first) return 0
+  } else {
+    if (first) await room(models[kind].size * 1e6)
+    progress(first ? 'Model indiriliyor…' : 'Model denetleniyor…')
+    await job({ kind, download: true }, progress)
+    if (first) await db.prefs.put({ key: kind, value: 'on' })
+  }
+  if (kind === 'text') return indexText(progress, options.signal)
   let count = 0
   for (const n of await db.notes.toArray()) {
     if (n.store === 'missing' || n.exam) continue
@@ -49,19 +107,15 @@ export async function buildVectors(kind: Model, progress: (v: string) => void) {
       const page = await db.pages.get(key)
       if (!page) continue
       for (const b of page.blocks) {
-        if ((b.regionType === 'picture') !== (kind === 'vision') || (kind === 'text' && !b.text))
-          continue
+        if (b.regionType !== 'picture') continue
         const id = b.evidenceId
         if (!(await db.vectors.get(kind + ':' + id))) {
-          let blob: Blob | undefined
-          if (kind === 'vision') {
-            const c = await paint(n, page.pageNumber, 320, b.rects[0], 0)
-            blob = await new Promise<Blob>((resolve, reject) =>
-              c.toBlob((b) => (b ? resolve(b) : reject(Error('Görsel okunamadı.'))), 'image/png'),
-            )
-            c.width = 0
-          }
-          await job({ kind, id, doc: n.id, text: b.text + ' ' + b.tags.join(' '), blob })
+          const c = await paint(n, page.pageNumber, 320, b.rects[0], 0)
+          const blob = await new Promise<Blob>((resolve, reject) =>
+            c.toBlob((b) => (b ? resolve(b) : reject(Error('Görsel okunamadı.'))), 'image/png'),
+          )
+          c.width = 0
+          await job({ kind, id, doc: n.id, blob })
         }
         progress(++count + ' bölge hazır')
       }
@@ -75,21 +129,24 @@ export async function clearModel(kind: Model) {
     .where('id')
     .startsWith(kind + ':')
     .delete()
-  w?.terminate()
-  w = undefined
-  for (const p of waiting.values()) p.reject(Error('Model kapatıldı.'))
-  waiting.clear()
+  closeWorker('Model kapatıldı.')
   const cache = await caches.open('transformers-cache')
   for (const req of await cache.keys())
     if (req.url.includes(kind === 'text' ? 'paraphrase-multilingual' : 'clip-vit-base'))
       await cache.delete(req)
 }
-export async function boosts(notes: Note[], query: string) {
-  const out: Record<string, number> = {}
-  for (const kind of ['text', 'vision'])
-    if (await db.prefs.get(kind)) {
-      const values = await job({ kind, query, ids: notes.map((n) => n.id) })
-      for (const [id, v] of Object.entries(values)) out[id] = (out[id] ?? 0) + v
-    }
-  return out
+export async function modelScores(kind: Model, notes: Note[], query: string) {
+  const ids = notes.filter((n) => !n.exam && n.store !== 'missing').map((n) => n.id)
+  if (!ids.length || !(await db.prefs.get(kind))) return undefined
+  let timer: ReturnType<typeof setTimeout> | undefined
+  try {
+    return await Promise.race([
+      job({ kind, query, ids }),
+      new Promise<never>((_, reject) => {
+        timer = setTimeout(() => reject(Error('Model yanıt vermedi.')), 8000)
+      }),
+    ])
+  } finally {
+    clearTimeout(timer)
+  }
 }

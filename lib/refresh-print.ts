@@ -1,6 +1,7 @@
 import { columnsInPreview, mergeRecognizedText, readColumns } from './ocr'
 import { openPdf, raster, type Span } from './pdf'
 import { db, original } from './storage'
+import { invalidateTextIndex } from './database'
 import { normalize } from './terms'
 import { all, pageKey, type Note, type Scan } from './types'
 
@@ -65,11 +66,14 @@ export async function refreshPrint(note: Note, signal: AbortSignal, progress: (n
         signal.throwIfAborted()
         if (!lines.length) continue
         // Re-read inside the transaction to retain edits made from another tab.
-        await db.transaction('rw', db.pages, async () => {
+        await db.transaction('rw', db.pages, db.notes, db.vectors, async () => {
           const scan = await db.pages.get(key)
           if (!scan || scan.blocks[0]?.versionHash !== note.hash) return
           const added = appendPrint(scan, lines)
-          if (added) await db.pages.put(scan)
+          if (added) {
+            await db.pages.put(scan)
+            await invalidateTextIndex(scan)
+          }
           count += added
         })
       } finally {

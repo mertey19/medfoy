@@ -4,6 +4,7 @@ export type Place = { term: string; board: string; course: string }
 export const blank: Place = { term: '', board: '', course: '' }
 export type Note = Place & {
   exam?: boolean
+  textRevision?: number
   previous?: string
   id: string
   hash: string
@@ -71,7 +72,8 @@ export type Hit = {
   block: Block
   score: number
   candidate: boolean
-  match?: { kind: 'partial' | 'close' | 'lines'; words: string[] }
+  match?: { kind: 'partial' | 'close' | 'lines' | 'semantic'; words: string[] }
+  question?: boolean
 }
 export type ReaderTarget = { id: string; hash: string; page: number; block?: Block }
 export type Study = {
@@ -86,6 +88,7 @@ export type Study = {
   page?: number
   documentId?: string
   candidate?: boolean
+  semantic?: boolean
   answer?: string
 }
 export type SearchInput = {
@@ -94,6 +97,8 @@ export type SearchInput = {
   notes: Note[]
   prior?: string[]
   boosts?: Record<string, number>
+  similarities?: Record<string, number>
+  preferLesson?: boolean
 }
 export const pageKey = (doc: string, page: number) => doc + '.' + page
 export function size(n: number) {

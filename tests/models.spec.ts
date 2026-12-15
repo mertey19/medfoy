@@ -18,12 +18,12 @@ test('Gerçek MiniLM ve CLIP modelleri', async ({ page, context }) => {
     const btn = page.getByRole('button', { name: 'İndir ve dizinle' }).first()
     await btn.click()
     await expect(page.getByRole('status').last()).toHaveText(
-      /bölge dizinde|açılamadı|yok|kapandı/,
+      i === 0 ? /sayfa dizinde|açılamadı|yok|kapandı/ : /bölge dizinde|açılamadı|yok|kapandı/,
       { timeout: 180000 },
     )
     const status = await page.getByRole('status').last().innerText()
     console.log(i, status)
-    if (!status.includes('bölge dizinde')) throw Error(status)
+    expect(status).toContain(i === 0 ? '12 sayfa dizinde' : 'bölge dizinde')
   }
   await page.getByRole('button', { name: 'Kapat', exact: true }).click()
   await page.evaluate(() => navigator.serviceWorker.ready.then(() => true))

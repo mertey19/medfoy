@@ -2,6 +2,7 @@ import { normalize, near, quantities, negative } from './terms'
 import { searchTerms as terms, indexedTerms, matcher, matchingWords } from './search-terms'
 import { passage, topicScores, strength as sum } from './search-passages'
 import { locationOf } from './geometry'
+import { negativeMeaning, questionPage, semanticMatcher } from './semantic-search'
 import type { Scan, SearchInput, Hit } from './types'
 
 const measure = /^(\d+(\.\d+)?|mg|ml|mm|cm|g|kg|μg|mcg|dl|μl|mmol|mol|%)$/
@@ -28,7 +29,16 @@ function layoutHints(phrase: string) {
     place.add(match[1])
     return false
   })
-  return { picture, table, pair, query: [...new Set(query)], place: [...place] }
+  // Mentioning a microscope or a photograph in a sentence is insufficient
+  // evidence for returning every picture in every document.
+  const layout = place.size > 0 || pair || query.length < 3
+  return {
+    picture: picture && layout,
+    table: table && layout,
+    pair,
+    query: [...new Set(query)],
+    place: [...place],
+  }
 }
 
 function strength(q: string[], words: string[]) {
@@ -41,7 +51,10 @@ export function rank(pages: Scan[], input: SearchInput) {
   const layoutWords = picture || table ? terms(phrase).filter((w) => !query.includes(w)) : []
   const pairs = quantities(phrase)
   const stem = terms(input.stem)
-  const negated = negative.test(phrase)
+  const checkNegative = input.similarities ? negativeMeaning : (s: string) => negative.test(s)
+  const negated = checkNegative(phrase)
+  const preferLesson =
+    input.preferLesson || /\b(anlatil\w*|aciklan\w*|hangi konu\w*|ders not\w*)\b/.test(phrase)
   const limits = terms(phrase).filter((w) => measure.test(w))
   const prior = new Set(input.prior)
   const metaByNote = new Map<string, number>()
@@ -49,6 +62,10 @@ export function rank(pages: Scan[], input: SearchInput) {
   const match = matcher(query)
   const textQuery = !limits.length && query.length >= 2
   const allowPartial = textQuery && !picture && !table && !/\d/.test(phrase)
+  const semantic =
+    allowPartial && input.similarities && !place.length
+      ? semanticMatcher(phrase, input.similarities)
+      : undefined
   for (const page of pages) {
     const note = notes.get(page.documentId)
     if (!note || note.exam) continue
@@ -115,7 +132,7 @@ export function rank(pages: Scan[], input: SearchInput) {
         ((picture && isImage) || (table && isRow)) &&
         (!place.length || pos > 0) &&
         (!pair || neighbors)
-      const semantic = input.boosts?.[b.evidenceId] ?? 0
+      const visual = isImage ? (input.boosts?.[b.evidenceId] ?? 0) : 0
       const prev = prior.has(b.evidenceId)
       const enough = (main + side * 0.72 + metaScore * 0.58) / Math.max(1, query.length) >= 0.48
       if (
@@ -124,7 +141,7 @@ export function rank(pages: Scan[], input: SearchInput) {
         !topic &&
         !spatialMatch &&
         !prev &&
-        semantic <= 0 &&
+        visual <= 0 &&
         !(stemPage >= 2 && viaStem > 0)
       )
         continue
@@ -133,7 +150,7 @@ export function rank(pages: Scan[], input: SearchInput) {
         const amounts = quantities(body + ' ' + b.context)
         if (pairs.some((pair) => !amounts.includes(pair))) continue
       }
-      if (!main && !side && !metaScore && !spatialMatch && !prev && !semantic && !viaStem) continue
+      if (!main && !side && !metaScore && !spatialMatch && !prev && !visual && !viaStem) continue
       let score =
         main * 3 +
         topic +
@@ -142,7 +159,7 @@ export function rank(pages: Scan[], input: SearchInput) {
         metaScore +
         viaStem * 1.6 +
         stemPage * 0.55
-      if (exact) score += 6
+      if (exact) score += body === phrase ? 6.5 : 6
       // For equal term coverage, a single line is easier to verify.
       if (multi) score -= 0.05 * (local.blocks.length - 1)
       // An option may literally mention a figure. Rank its wording ahead
@@ -153,9 +170,21 @@ export function rank(pages: Scan[], input: SearchInput) {
       if (isImage && picture) score += 3 + (neighbors ? 3 : 0)
       // A short follow-up often repeats no subject. Keep its explicitly linked passage
       // ahead of isolated matching words on unrelated slides.
-      score += pos * 1.4 + (prev ? (query.length < 3 ? 10 : 4) : 0) + semantic
+      score += pos * 1.4 + (prev ? (query.length < 3 ? 10 : 4) : 0) + visual
       const excerpt = multi ? local.blocks.map((l) => l.text).join(' ') : b.text
-      const polarityChanged = negated !== negative.test(multi ? normalize(excerpt) : body)
+      const sourceText = multi ? normalize(excerpt) : body
+      // A contrast can contain both polarities. Only narrow the check if
+      // a single clause actually contains all the requested terms.
+      const matchingClause =
+        semantic && checkNegative(sourceText) !== negated
+          ? excerpt
+              .split(/\b(?:ama|ancak|fakat)\b/iu)
+              .flatMap((clause) => [...clause.split(/[;?!]|\.(?=\s)/), clause])
+              .map(normalize)
+              .find((part) => match(indexedTerms(part)).every(Boolean))
+          : undefined
+      const polarityChanged = negated !== checkNegative(matchingClause ?? sourceText)
+      if (semantic && polarityChanged && !exact && !prev) continue
       if (polarityChanged && main > 0) score -= 2.7
       if (b.confidence !== null && b.confidence < 60 && !b.corrected) score -= 0.55
       if (score <= 0 && !spatialMatch) continue
@@ -190,7 +219,29 @@ export function rank(pages: Scan[], input: SearchInput) {
         }
       }
     }
-    if (best) hits.push(best)
+    const related = semantic?.(blocks)
+    // A complete phrase (including wrapped lines or a corrected typo) takes
+    // priority over a passage that merely resembles part of it.
+    if (
+      semantic &&
+      best &&
+      (!best.candidate || best.match?.kind === 'close' || best.match?.kind === 'lines')
+    )
+      best.score += 6 + query.length * 2
+    if (semantic && best?.match?.kind === 'partial' && best.match.words.length >= 3)
+      best.score += best.match.words.length * 0.45
+    if (
+      related &&
+      (!best || (best.candidate && best.match?.kind === 'partial' && related.score > best.score))
+    )
+      best = related
+    if (best) {
+      if (questionPage(blocks)) {
+        best.question = true
+        if (preferLesson && best.match?.kind === 'semantic') best.score *= 0.72
+      }
+      hits.push(best)
+    }
   }
   return hits.sort((a, b) => b.score - a.score).slice(0, 12)
 }

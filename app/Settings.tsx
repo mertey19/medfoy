@@ -1,16 +1,18 @@
 import { useRef, useState, useEffect } from 'react'
 import { Download, FileUp, LoaderCircle } from 'lucide-react'
 import { Modal } from './Common'
-import { Models } from './Models'
+import { Models, type ModelIndex } from './Models'
 import { backup, restoreBackup } from '@/lib/backup'
 import { size, errorText } from '@/lib/types'
 import { classroomEnabled } from '@/lib/features'
 export function Settings({
+  index,
   close,
   hasPersistentStorage,
   onPersistenceChange,
   restored,
 }: {
+  index: ModelIndex
   close: () => void
   hasPersistentStorage?: boolean
   onPersistenceChange: (v: boolean) => void
@@ -136,7 +138,7 @@ export function Settings({
         </div>
       )}
       {message && <p role="status">{message}</p>}
-      <Models />
+      <Models index={index} />
     </Modal>
   )
 }

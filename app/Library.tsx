@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { invalidateTextIndex } from '@/lib/database'
 import {
   BookOpen,
   ChevronDown,
@@ -552,7 +553,7 @@ export function Regions({
                 ? { ...t, context: t.context.replace(selectedBlock.text, text) }
                 : t,
           )
-          await db.transaction('rw', db.pages, db.vectors, db.questions, async () => {
+          await db.transaction('rw', db.pages, db.notes, db.vectors, db.questions, async () => {
             await db.pages.put({ ...scan, blocks })
             if (text !== selectedBlock.text)
               await db.questions.toCollection().modify((question) => {
@@ -571,7 +572,8 @@ export function Regions({
                       link.updated = Date.now()
                     }
               })
-            await db.vectors.where('documentId').equals(note.id).delete()
+            await invalidateTextIndex(scan)
+            await db.vectors.delete('vision:' + selectedBlock.evidenceId)
           })
           changed(updated)
         }}

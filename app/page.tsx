@@ -35,7 +35,8 @@ import { db } from '@/lib/storage'
 import { classroomEnabled, claudeEnabled, supportsScan } from '@/lib/features'
 import { addNote, resume } from '@/lib/ingest'
 import { search } from '@/lib/search'
-import { boosts } from '@/lib/models'
+import { modelScores } from '@/lib/models'
+import { SearchModel, useModelIndex } from './Models'
 import {
   blank,
   type Note,
@@ -131,6 +132,7 @@ export default function Home() {
   const documents = libraryRecords ?? [],
     notes = documents.filter((note) => !note.exam),
     searchScopes = scopes(notes)
+  const modelIndex = useModelIndex(notes)
   const [activeTab, setActiveTab] = useState<SearchTab>(searchTabs[0])
   const searchMode = activeTab.mode
   const [query, setQuery] = useState('')
@@ -470,6 +472,7 @@ export default function Home() {
       mode: activeTab.storedId,
       created,
       candidate: hit?.candidate,
+      semantic: hit?.match?.kind === 'semantic' || undefined,
       scope: scopeKey,
       source: block?.evidenceId,
       version: block?.versionHash,
@@ -510,34 +513,27 @@ export default function Home() {
         query,
         stem: searchMode === 'option' ? questionStem : '',
         prior: searchMode === 'ask' ? priorEvidenceIds : [],
+        preferLesson: searchMode === 'ask',
       }
-      const semantic = boosts(scopedNotes, query).catch(() => {
-        if (searchRequestId.current === requestId)
-          setNotice('Yerel model açılamadı. Arama kelimelerle devam ediyor.')
-        return {}
+      const [text, vision] = await Promise.allSettled([
+        modelScores('text', scopedNotes, query),
+        modelScores('vision', scopedNotes, query),
+      ])
+      if (searchRequestId.current !== requestId) return
+      if (text.status === 'rejected' || vision.status === 'rejected')
+        setNotice(
+          'Yerel model yanıt vermedi. Mevcut dizinle arandı. Ayarlardan dizini güncelleyebilirsin.',
+        )
+      // Rank once so the highlighted source, history and saved item always agree.
+      const results = await search({
+        ...searchOptions,
+        similarities: text.status === 'fulfilled' ? text.value : undefined,
+        boosts: vision.status === 'fulfilled' ? vision.value : undefined,
       })
-      const results = await search(searchOptions)
       if (searchRequestId.current !== requestId) return
       setHits(results)
-      setHasSearched(results.length > 0)
-      const scores = await semantic
-      if (searchRequestId.current !== requestId) return
-      let firstHit = results[0]
-      if (Object.keys(scores).length) {
-        const ranked = await search({ ...searchOptions, boosts: scores })
-        if (searchRequestId.current !== requestId) return
-        // Model yanıtını beklerken öğrencinin açtığı veya elediği sayfaları değiştirme.
-        const seen = new Set(
-          results.map(({ block }) => pageKey(block.documentId, block.pageNumber)),
-        )
-        const extra = ranked.filter(
-          ({ block }) => !seen.has(pageKey(block.documentId, block.pageNumber)),
-        )
-        if (extra.length) setHits((current) => [...current, ...extra])
-        firstHit ??= extra[0]
-      }
       setHasSearched(true)
-      await db.history.put(createStudyRecord(firstHit))
+      await db.history.put(createStudyRecord(results[0]))
     } catch (e) {
       if (searchRequestId.current === requestId) setNotice(errorText(e))
     } finally {
@@ -577,12 +573,19 @@ export default function Home() {
       return
     }
     let restored: Hit = { block: savedBlock, score: 0, candidate: !!record.candidate }
-    if (record.candidate && savedPage) {
-      const { rank } = await import('@/lib/rank')
+    if (savedPage) {
+      const { questionPage, restoreSemantic } = await import('@/lib/semantic-search')
       if (requestId !== searchRequestId.current) return
-      const [match] = rank([savedPage], { notes: [note], query: record.query, stem: record.stem })
-      if (match?.block.evidenceId === savedBlock.evidenceId)
-        restored = { ...match, candidate: true }
+      if (record.semantic)
+        restored = restoreSemantic(savedPage.blocks, savedBlock.evidenceId) ?? restored
+      else if (record.candidate) {
+        const { rank } = await import('@/lib/rank')
+        if (requestId !== searchRequestId.current) return
+        const [match] = rank([savedPage], { notes: [note], query: record.query, stem: record.stem })
+        if (match?.block.evidenceId === savedBlock.evidenceId)
+          restored = { ...match, candidate: true }
+      }
+      restored.question = questionPage(savedPage.blocks)
     }
     if (isReview) {
       await db.saved.update(record.id, { answer: reviewAnswer })
@@ -594,6 +597,13 @@ export default function Home() {
     setHasSearched(true)
   }
   const hideSource = hintOnly && searchMode === 'option' && !sourceRevealed
+  const questionIndex = hits.findIndex((hit) => hit.question)
+  const lessonIndex = hits.findIndex((hit) => !hit.question && !!hit.block.text)
+  function selectSource(index: number) {
+    setSelectedHitIndex(index)
+    if (readerNote) setReaderTarget(readerTargetFor(hits[index].block))
+    mainContent.current?.scrollTo(0, 0)
+  }
   const navigation = {
     current: activeTool?.name === 'class' ? ('class' as const) : view,
     visit: (destination: View | 'class') => {
@@ -1021,7 +1031,8 @@ export default function Home() {
                   </section>
                   <div className="row composeHelp">
                     <LockKeyhole />
-                    Arama bu cihazda yapılır.
+                    {notes.length ? 'Bu cihazda' : 'Arama bu cihazda yapılır.'}
+                    {!!notes.length && <SearchModel index={modelIndex} />}
                     <div className="grow" />
                     <span className="shortcut">
                       <kbd>Ctrl</kbd>
@@ -1084,6 +1095,27 @@ export default function Home() {
                           {isSaved ? 'Kaydedildi' : 'Yanlışlarıma ekle'}
                         </button>
                       </div>
+                      {!hideSource && questionIndex >= 0 && lessonIndex >= 0 && (
+                        <div className="sourceChoices" role="group" aria-label="Kaynak türü">
+                          {[questionIndex, lessonIndex].map((index) => {
+                            const question = !!hits[index].question
+                            const active = question === !!selectedHit.question
+                            const target = active ? selectedHitIndex : index
+                            const block = hits[target].block
+                            return (
+                              <button
+                                key={index}
+                                aria-pressed={active}
+                                title={notes.find((note) => note.id === block.documentId)?.name}
+                                onClick={() => selectSource(target)}
+                              >
+                                {question ? 'Soru sayfası' : 'Konu anlatımı'}
+                                <span>s. {block.pageNumber}</span>
+                              </button>
+                            )
+                          })}
+                        </div>
+                      )}
                       <article className="result">
                         <div className="row evidence">
                           <FileText />
@@ -1120,14 +1152,22 @@ export default function Home() {
                           </div>
                         ) : (
                           <>
+                            {selectedHit.question && (
+                              <p className="questionNotice">
+                                Bu sayfada soru ve şıklar var. Şıkkın burada geçmesi doğruluğunu
+                                göstermez.
+                              </p>
+                            )}
                             {selectedHit.match && (
                               <p className="matchNote">
                                 <strong>
-                                  {selectedHit.match.kind === 'partial'
-                                    ? 'Kısmi eşleşme'
-                                    : selectedHit.match.kind === 'lines'
-                                      ? 'Ardışık satırlar'
-                                      : 'Benzer yazım'}
+                                  {selectedHit.match.kind === 'semantic'
+                                    ? 'Anlamca benzer'
+                                    : selectedHit.match.kind === 'partial'
+                                      ? 'Kısmi eşleşme'
+                                      : selectedHit.match.kind === 'lines'
+                                        ? 'Ardışık satırlar'
+                                        : 'Benzer yazım'}
                                 </strong>
                                 {selectedHit.match.words.length > 0 && (
                                   <span>{selectedHit.match.words.join(' · ')}</span>
@@ -1135,6 +1175,12 @@ export default function Home() {
                                 {selectedHit.match.kind === 'partial' && (
                                   <small>
                                     İfadenin tamamı bu kesitte geçmiyor. Bağlamı sayfada kontrol et.
+                                  </small>
+                                )}
+                                {selectedHit.match.kind === 'semantic' && (
+                                  <small>
+                                    İfade farklı olabilir. Bu kesitin sorunu karşılayıp
+                                    karşılamadığını sayfada kontrol et.
                                   </small>
                                 )}
                               </p>
@@ -1249,11 +1295,7 @@ export default function Home() {
                                 <button
                                   key={alternative.evidenceId}
                                   className="alternative"
-                                  onClick={() => {
-                                    setSelectedHitIndex(i)
-                                    if (readerNote) setReaderTarget(readerTargetFor(alternative))
-                                    mainContent.current?.scrollTo(0, 0)
-                                  }}
+                                  onClick={() => selectSource(i)}
                                 >
                                   <FileText />
                                   <span className="grow">
@@ -1267,6 +1309,11 @@ export default function Home() {
                                       }{' '}
                                       · s. {alternative.pageNumber} ·{' '}
                                       {locationOf(alternative.rects)}
+                                      {hits[i].question
+                                        ? ' · Soru sayfası'
+                                        : hits[i].match?.kind === 'semantic'
+                                          ? ' · Anlamca benzer'
+                                          : ''}
                                     </small>
                                   </span>
                                   <ChevronRight />
@@ -1597,6 +1644,7 @@ export default function Home() {
         )}
         {dialog === 'settings' && (
           <Settings
+            index={modelIndex}
             close={() => setDialog(null)}
             hasPersistentStorage={hasPersistentStorage}
             onPersistenceChange={setHasPersistentStorage}

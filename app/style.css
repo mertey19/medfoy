@@ -839,11 +839,31 @@ main {
   box-shadow: none;
 }
 .composeHelp {
+  flex-wrap: wrap;
   color: var(--muted);
   font-size: 12.5px;
   line-height: 1.6;
   gap: 7px;
   margin: clamp(10px, 2vh - 4px, 14px) 3px 0;
+}
+.semanticControl {
+  border-radius: 20px;
+  background: var(--soft);
+  padding: 6px 11px;
+  gap: 5px;
+  font-size: 13px;
+  font-weight: 620;
+}
+.semanticControl:hover {
+  background: var(--pale);
+}
+.modelInfo {
+  background: var(--wash);
+  padding: 14px;
+  border-radius: 12px;
+}
+.modelInfo small {
+  margin-top: 5px;
 }
 .composeHelp svg.lucide {
   width: 14px;
@@ -1121,6 +1141,36 @@ kbd {
 .evidence {
   padding: 0 0 14px;
 }
+.sourceChoices {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  padding: 4px;
+  gap: 4px;
+  border-radius: 13px;
+  background: var(--soft);
+  margin-bottom: 10px;
+}
+.sourceChoices button {
+  flex-wrap: wrap;
+  padding: 9px 6px;
+  gap: 3px 9px;
+  color: var(--secondary);
+}
+.sourceChoices button[aria-pressed='true'] {
+  color: var(--green);
+  background: var(--surface);
+  box-shadow: var(--shadow);
+}
+.sourceChoices span {
+  font-size: 12px;
+  white-space: nowrap;
+}
+.questionNotice {
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--secondary);
+  margin-bottom: 12px;
+}
 .matchNote {
   display: flex;
   align-items: baseline;
@@ -1167,6 +1217,14 @@ kbd {
 .cutButton:hover {
   border-color: var(--focus);
   cursor: zoom-in;
+}
+.cutButton .paper:not(:has(canvas, [role='alert']))::before {
+  content: 'Kaynak açılıyor…';
+  display: grid;
+  min-height: 96px;
+  place-items: center;
+  color: var(--muted);
+  background: var(--wash);
 }
 .resultFoot {
   margin-top: 14px;

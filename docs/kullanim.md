@@ -68,7 +68,11 @@ Yedekler şifrelenmez. Güvendiğin bir `.mfy` dosyasını boş bir tarayıcı p
 | [CLIP](https://huggingface.co/Xenova/clip-vit-base-patch32/tree/main/onnx) | 160 MB | Görüntü benzerliği ve İngilizce açıklamalar |
 | [Whisper tiny](https://huggingface.co/Xenova/whisper-tiny/tree/main/onnx) | 45 MB | Ses kaydından metne geçiş |
 
-İlk iki model için **Ayarlar ve yedekleme** menüsünü aç. Yeni belge veya OCR düzeltmesinden sonra **Dizini güncelle** düğmesini kullan. Renk veya şekil benzerliğinden tıbbi sonuç çıkarma.
+MiniLM için not ekledikten sonra arama kutusunun altından **Anlam araması → İndir ve etkinleştir** seçeneğini kullan. İndirme ve hazırlık sırasında sekmeyi açık tut. Hazırlığı duraklatabilir, tamamlanan sayfalarda arama yapabilirsin. Yeni notlar tarama bitince, düzeltmeler kaydedilince otomatik dizinlenir. Bu arama PDF’leri, metni ve soruları cihazda işler. Tarayıcının model önbelleği silinirse **Ayarlar ve yedekleme → Dizini güncelle** ile yeniden kurabilirsin. Aynı menüdeki **Kaldır** düğmesi modeli ve o modelin dizinini siler.
+
+Arama hem metin eşleşmesini hem de yerel modelin benzerlik puanlarını kullanır. Yeterli dayanak yoksa sonuç listesi boş kalabilir. **Anlamca benzer** sonuçlarda kesiti sayfada kontrol et. Notların arasına eklenmiş çoktan seçmeli sorular tanındığında soru ve ilgili anlatım ayrı gösterilir. Bu ayrım sayfadaki yazıya ve şık işaretlerine bağlıdır. Uygulama bu benzerlikten tıbbi yanıt üretmez.
+
+CLIP için **Ayarlar ve yedekleme** menüsünü aç. Yeni görselleri ekledikten sonra **Dizini güncelle** düğmesini kullan. Renk veya şekil benzerliğinden tıbbi sonuç çıkarma.
 
 **Kütüphane → Ders kaydı** altında ders notunu ve konuşma dilini seç. Yalnızca kullanma iznin olan kayıtları ekle. SRT veya VTT dosyasını doğrudan içe aktarabilirsin. Yerel konuşma tanıma 25 saniyelik parçalarla çalışır. Kaydı dinleyerek eşleşen slaytı ve zaman aralığını düzeltebilirsin. Uzun derslerde 16 bit PCM WAV tercih et. Tarayıcının tamamını çözmesi gereken diğer dosyalarda sınır 180 MB ve 60 dakikadır.
 

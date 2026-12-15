@@ -3,6 +3,8 @@ import { test } from 'node:test'
 import { rank } from '../lib/rank'
 import { normalize, negative } from '../lib/terms'
 import { searchTerms, similarity } from '../lib/search-terms'
+import { semanticPassages } from '../lib/search-passages'
+import { negativeMeaning, questionPage, restoreSemantic } from '../lib/semantic-search'
 import { appendPrint } from '../lib/refresh-print'
 import { mergeRecognizedText } from '../lib/ocr'
 import { printColumns } from '../lib/scan-print'
@@ -72,6 +74,86 @@ function pageWithText(pageNumber: number, ...lines: string[]) {
 function find(query: string, ...pages: Scan[]) {
   return rank(pages, { query, notes: [note], stem: '' })
 }
+
+test('Anlam sıralaması zayıf benzerliği eler, net metin eşleşmesini korur', () => {
+  const query = 'Kara taşıtının durduğu alan'
+  const candidate = pageWithText(1, 'Motorlu araçların beklediği yer burasıdır.')
+  const direct = pageWithText(2, query)
+  const options = { query, notes: [note], stem: '' }
+  assert.deepEqual(rank([candidate], { ...options, similarities: { '1.0': 0.54 } }), [])
+  const scores = { '1.0': 0.93 }
+  const hits = rank([candidate, direct], { ...options, similarities: scores })
+  assert.equal(hits[0].block.pageNumber, 2)
+  assert.equal(hits[1].match?.kind, 'semantic')
+  assert.equal(hits[1].candidate, true)
+  assert.deepEqual(hits[1].match?.words, [])
+  assert.equal(hits[1].block.text, candidate.blocks[0].text)
+  assert.deepEqual(
+    rank([candidate], { ...options, similarities: scores, notes: [{ ...note, exam: true }] }),
+    [],
+  )
+  candidate.blocks[0].versionHash = 'old'
+  assert.deepEqual(rank([candidate], { ...options, similarities: scores }), [])
+})
+
+test('Benzerlik sayıyı, birimi veya olumsuzluğu geçersiz kılamaz', () => {
+  const page = pageWithText(1, 'Tüpün içinde mavi sıvı görülmez.')
+  const options = { notes: [note], stem: '', similarities: { '1.0': 0.98 } }
+  assert.deepEqual(rank([page], { ...options, query: 'Tüpün içinde mavi sıvı görülür.' }), [])
+  const tube = pageWithText(1, 'Turuncu kap içinde 25 ml sıvı')
+  for (const query of ['Turuncu kap 25 mg', 'Turuncu kap 2 ml']) {
+    assert.deepEqual(rank([tube], { ...options, query }), [])
+  }
+})
+
+test('Olumsuzluğu sorulan ifadede denetler, diğer cümleye taşımaz', () => {
+  assert.equal(negativeMeaning(normalize('görülme olasılığı')), false)
+  assert.equal(negativeMeaning(normalize('görülmemesi')), true)
+  assert.equal(negativeMeaning(normalize('Yolda mı yoksa parkta mı?')), false)
+  const page = pageWithText(1, 'Bilet yoktur. Bahçeye giriş ücretsizdir.')
+  const [hit] = rank([page], {
+    query: 'bahçeye giriş ücretszdir',
+    stem: '',
+    notes: [note],
+    similarities: {},
+  })
+  assert.equal(hit.match?.kind, 'close')
+})
+
+test('Anlam dizini, ekran ve geçmiş aynı satırları vurgular', () => {
+  const page = pageWithText(
+    2,
+    'Yüksek bir dağın yamacından',
+    'aşağıya inen bir dere var.',
+    'A) Ormanda kaybolur.',
+    'B) Göle dökülür.',
+  )
+  const groups = semanticPassages(page.blocks)
+  assert.equal(groups.get('2.0')?.length, 2)
+  assert.equal(groups.get('2.2')?.length, 1)
+  assert.equal(restoreSemantic(page.blocks, '2.0')?.block.rects.length, 2)
+  assert.equal(questionPage(page.blocks), false)
+  page.blocks[1].rects[0].x = 0.68
+  assert.equal(semanticPassages(page.blocks).get('2.0')?.length, 1)
+  const questions = pageWithText(3, '1. Merkez hangi renktir?', 'A) Yeşil', 'B) Mavi')
+  assert.equal(questionPage(questions.blocks), true)
+  assert.equal(find('Merkez hangi renktir', questions)[0].question, true)
+})
+
+test('Terimler arama sırasında genişler, metin ve alıntı korunur', () => {
+  const page = pageWithText(2, 'İnce bir membran gibi görünen tabaka')
+  const options = {
+    query: 'Zar benzeri katman neredeydi?',
+    stem: '',
+    notes: [note],
+    similarities: { '2.0': 0.62 },
+  }
+  const [hit] = rank([page], options)
+  assert.equal(hit.match?.kind, 'semantic')
+  assert.equal(hit.candidate, true)
+  assert.equal(hit.block.text, page.blocks[0].original)
+  assert.deepEqual(hit.match?.words, ['membran', 'tabaka'])
+})
 test('GİS hem açık hem kısaltılmış aramada aynı kavramı bulur', () => {
   const forms = [
     'GİS',
@@ -112,6 +194,8 @@ test('Uzun ve eksik şıkta ayırt edici sözcüğü gösterir, başka bölümde
   assert.equal(find('dolaşım araştırması psödomembranların izlenmesi', topic).length, 0)
 })
 test('Yazım hatası ve çekim eki, sayılar veya olumsuzlukla karışmaz', () => {
+  assert.ok(similarity('midedeki', 'midede') > 0)
+  assert.ok(similarity('gorntu', 'gorsel') > 0)
   assert.ok(similarity('psodomemran', 'psodomembranoz') > 0)
   assert.ok(similarity('kardiyolojii', 'kardiyolji') > 0)
   assert.equal(similarity('abc12345', 'abc12346'), 0)

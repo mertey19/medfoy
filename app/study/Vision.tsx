@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db } from '@/lib/storage'
 import { bitmap, paint } from '@/lib/pdf'
-import { boosts } from '@/lib/models'
+import { modelScores } from '@/lib/models'
 import { match, pixels, visualPrint } from '@/lib/visual'
 import { refOf } from '@/lib/study'
 import { all, type Box } from '@/lib/types'
@@ -42,7 +42,9 @@ export function Vision({ screen }: { screen: Screen }) {
       const input = canvas ? pixels(canvas) : undefined
       if (canvas) canvas.width = 0
       const weights: Record<string, number> =
-        visionPreference && query.trim() ? await boosts(scope, query).catch(() => ({})) : {}
+        visionPreference && query.trim()
+          ? ((await modelScores('vision', scope, query).catch(() => undefined)) ?? {})
+          : {}
       const list: ReturnType<typeof match>[] = []
       const searchableNotes = scope.filter((t) => t.store !== 'missing')
       const pageKeys = await db.pages

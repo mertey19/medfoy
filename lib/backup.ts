@@ -65,6 +65,7 @@ const study = z.object({
   created: count,
   source: z.string().optional(),
   candidate: z.boolean().optional(),
+  semantic: z.boolean().optional(),
   version: hash.optional(),
   documentId: id.optional(),
   page: count.optional(),
