@@ -67,6 +67,7 @@ function GuideReader({
   children: ReactNode
 }) {
   const [book, setBook] = useState<{ pdf: PDFDocumentProxy; titles: string[] }>()
+  const [downloadUrl, setDownloadUrl] = useState<string>()
   const [number, setNumber] = useState(1)
   const [sheet, setSheet] = useState<Awaited<ReturnType<typeof readPage>> & { number: number }>()
   const [failed, setFailed] = useState(false)
@@ -76,10 +77,16 @@ function GuideReader({
   useEffect(() => {
     const request = new AbortController()
     let pdf: PDFDocumentProxy | undefined
+    let url: string | undefined
     async function load() {
       const response = await fetch(guideUrl, { signal: request.signal })
       if (!response.ok || response.status === 204) throw Error('Kılavuz indirilemedi.')
-      pdf = await openPdf(await response.blob())
+      const blob = await response.blob()
+      if (request.signal.aborted) return
+      // Use the loaded PDF even offline. The CDN may override download names for .data files.
+      url = URL.createObjectURL(blob.slice(0, blob.size, 'application/pdf'))
+      setDownloadUrl(url)
+      pdf = await openPdf(blob)
       if (request.signal.aborted) return pdf.loadingTask.destroy()
       const outline = await pdf.getOutline()
       if (!request.signal.aborted) {
@@ -95,6 +102,7 @@ function GuideReader({
     })
     return () => {
       request.abort()
+      if (url) URL.revokeObjectURL(url)
       void pdf?.loadingTask.destroy()
     }
   }, [])
@@ -146,7 +154,7 @@ function GuideReader({
       actions={
         <a
           className={styles.download}
-          href={guideUrl}
+          href={downloadUrl ?? '/MedFoy-Kullanim-Kilavuzu.pdf'}
           download="MedFoy-Kullanim-Kilavuzu.pdf"
           aria-label="PDF indir"
           title="PDF indir"

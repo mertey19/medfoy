@@ -13,6 +13,14 @@ async function openGuide(page: Page) {
   await expect(view(page).locator('canvas')).toBeVisible({ timeout: 15000 })
 }
 
+async function checkDownload(page: Page) {
+  const received = page.waitForEvent('download')
+  await page.getByRole('link', { name: 'PDF indir' }).click()
+  const download = await received
+  expect(download.suggestedFilename()).toBe(file)
+  expect(readFileSync(await download.path()).equals(readFileSync('public/' + file))).toBe(true)
+}
+
 test.describe('Kullanım kılavuzu', () => {
   test.use({ serviceWorkers: 'block' })
 
@@ -40,11 +48,7 @@ test.describe('Kullanım kılavuzu', () => {
     await expect(picker(page)).toHaveValue('7')
     await btn(page, 'İçindekiler, sayfa 1').click()
     await expect(picker(page)).toHaveValue('1')
-    const received = page.waitForEvent('download')
-    await page.getByRole('link', { name: 'PDF indir' }).click()
-    const download = await received
-    expect(download.suggestedFilename()).toBe(file)
-    expect(readFileSync(await download.path()).equals(readFileSync('public/' + file))).toBe(true)
+    await checkDownload(page)
     await btn(page, 'MedFöy’e dön').last().click()
     await expect(guide(page)).toHaveCount(0)
     await expect(search).toHaveValue('ders notları')
@@ -114,6 +118,7 @@ test('Kurulumdan sonra ilk kez çevrimdışı açılan kılavuzda gezinilir', as
   await context.setOffline(true)
   await page.reload()
   await openGuide(page)
+  await checkDownload(page)
   await btn(page, 'Slayttan sınav oluştur, sayfa 7').click()
   await expect(view(page)).toContainText('Slayttan sınav oluştur')
 })
