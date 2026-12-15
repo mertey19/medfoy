@@ -5,6 +5,8 @@ const path = 'public/runtime/'
 mkdirSync(path, { recursive: true })
 for (const name of ['Atlas', 'Atolye'])
   cpSync('public/samples/' + name + '.pdf', path + name + '.data')
+// Keep the reader and offline cache usable in browsers that return 204 for PDF fetches.
+cpSync('public/MedFoy-Kullanim-Kilavuzu.pdf', path + 'guide.data')
 function copy(from, to) {
   cpSync('node_modules/' + from, path + to, { recursive: true })
 }

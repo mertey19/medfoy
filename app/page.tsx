@@ -65,6 +65,7 @@ import { Settings } from './Settings'
 import { Reader } from './Reader'
 import { Manage, NoteList, Tree, Regions, scopes, folders } from './Library'
 import { Logo, Modal, ThemeSwitch } from './Common'
+import { Guide } from './Guide'
 import { Navigation, NoRecords, StartLibrary, useWorkspaceLayout, type View } from './Workspace'
 
 const hasSearchTerms = (text: string) => /[\p{L}\d]/u.test(text)
@@ -886,8 +887,9 @@ export default function Home() {
             <ThemeSwitch />
             <button
               className="icon"
-              title="Yardım"
+              title="Kullanım kılavuzu"
               aria-label="Yardım"
+              aria-haspopup="dialog"
               onClick={() => setDialog('help')}
             >
               <CircleHelp />
@@ -1611,7 +1613,7 @@ export default function Home() {
           </Modal>
         )}
         {dialog === 'help' && (
-          <Modal title="MedFöy nasıl kullanılır?" close={() => setDialog(null)}>
+          <Guide close={() => setDialog(null)}>
             <p>
               Bir ders notu ekledikten sonra şıkkı arama kutusuna yapıştır. Soru bir görseldeyse
               şıkkın etrafına bir kutu çiz. Aramadan önce okunan metni kontrol et.
@@ -1637,7 +1639,7 @@ export default function Home() {
                 Örnek kütüphaneyi dene
               </button>
             )}
-          </Modal>
+          </Guide>
         )}
         {scanAvailable && (
           <input

@@ -3,10 +3,14 @@ import { Moon, Sun, X } from 'lucide-react'
 export function Modal({
   title,
   close,
+  className,
+  actions,
   children,
 }: {
   title: string
   close: () => void
+  className?: string
+  actions?: ReactNode
   children: ReactNode
 }) {
   const dialogRef = useRef<HTMLDialogElement>(null)
@@ -18,6 +22,7 @@ export function Modal({
   return (
     <dialog
       ref={dialogRef}
+      className={className}
       onCancel={close}
       onClick={(e) => {
         if (e.target === dialogRef.current) close()
@@ -27,6 +32,7 @@ export function Modal({
       <div className="dialogbody">
         <div className="row between">
           <h2>{title}</h2>
+          {actions}
           <button className="icon" aria-label="Kapat" onClick={close}>
             <X />
           </button>
