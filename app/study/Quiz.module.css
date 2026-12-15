@@ -47,6 +47,44 @@
   min-width: 0;
   overflow-wrap: anywhere;
 }
+.feedback {
+  min-width: 0;
+  border: 0;
+  padding: 0;
+  margin: 0;
+}
+.feedback legend {
+  padding: 0;
+  font-size: 14px;
+  font-weight: 560;
+}
+.feedback > div {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin-top: 10px;
+}
+.feedback label {
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface);
+  min-height: 44px;
+  padding: 8px;
+  gap: 7px;
+  cursor: pointer;
+  font-weight: 560;
+  font-size: 14px;
+  justify-content: center;
+}
+.feedback label:has(:checked) {
+  border-color: var(--green);
+  color: var(--green);
+  background: var(--soft);
+}
+.feedback label:has(:focus-visible) {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
 .counts {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr)) minmax(76px, 1.3fr);
@@ -153,6 +191,7 @@
   gap: 10px;
 }
 .options button {
+  -webkit-tap-highlight-color: transparent;
   padding: 12px;
   color: var(--ink);
   border: 1px solid var(--line);
@@ -179,6 +218,10 @@
 }
 .options button:disabled {
   opacity: 1;
+  transition: none;
+}
+.options button:disabled:not([data-result])[aria-pressed='false'] {
+  background: transparent;
 }
 .options button[aria-pressed='true'],
 .options button[data-result='correct'],
@@ -206,6 +249,22 @@
 .options button[data-result='wrong'] > span:first-child {
   background: var(--red);
 }
+.verdict,
+.verdict span {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.verdict {
+  scroll-margin-bottom: 20px;
+  flex-wrap: wrap;
+  color: var(--green);
+}
+.verdict span {
+  color: var(--red);
+  font-weight: 635;
+  margin-right: 6px;
+}
 .source p {
   margin: 9px 0;
   color: var(--ink);
@@ -230,6 +289,11 @@
   outline-offset: 1px;
 }
 @media (max-width: 540px) {
+  .feedback label {
+    font-size: 13px;
+    padding-inline: 4px;
+    gap: 5px;
+  }
   .counts {
     gap: 5px;
   }

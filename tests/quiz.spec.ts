@@ -4,6 +4,23 @@ import type { QuizSession } from '../lib/quiz-session'
 
 const file = 'tmp/pdfs/ders-slaytlari.pdf'
 const options = (p: Page) => p.getByRole('group', { name: 'Seçenekler' }).getByRole('button')
+const source = (p: Page) => p.getByRole('button', { name: /^Kaynağı aç · s\./ })
+async function checkFeedback(page: Page, quiz: QuizSession, index: number, picked: number) {
+  const question = quiz.questions[index]
+  const key = question.choices[question.correct]
+  await expect(options(page).nth(picked)).toHaveAttribute('aria-pressed', 'true')
+  await expect(options(page).nth(question.correct)).toHaveAttribute('data-result', 'correct')
+  if (picked !== question.correct)
+    await expect(options(page).nth(picked)).toHaveAttribute('data-result', 'wrong')
+  await expect(page.locator('.v2 [aria-label="Seçenekler"] button:disabled')).toHaveCount(4)
+  await expect(page.getByText('Doğru cevap · ' + 'ABCD'[question.correct])).toBeVisible()
+  await expect(page.locator('.v2 mark')).toHaveText(key.text)
+  await expect(btn(page, 'Kaynağı aç · s. ' + key.page)).toBeVisible()
+  await expect(btn(page, index + 1 + '. soru')).toHaveAttribute(
+    'data-result',
+    picked === question.correct ? 'correct' : 'wrong',
+  )
+}
 async function setup(page: Page) {
   await page.goto('/')
   await btn(page, 'Sınav oluştur').click()
@@ -107,12 +124,14 @@ test('Gerçek MiniLM ile yüklemeden sınav sonucuna, çevrimdışı devam ve PD
       outside.push(url.hostname + ' ' + r.method())
   })
   await setup(page)
+  await expect(page.getByRole('radio', { name: 'Hemen göster' })).toBeChecked()
   await page.getByLabel('Soru sayısı').fill('7')
   await page.getByLabel('Sınav için slayt').setInputFiles(file)
   await expect(options(page)).toHaveCount(4, { timeout: 160000 })
   expect(outside.length).toBeGreaterThan(0)
   expect(outside.every((v) => /(^|\.)(huggingface\.co|hf\.co) GET$/.test(v))).toBe(true)
   const quiz = await session(page)
+  expect(quiz.feedback).toBe('immediate')
   expect(quiz.questions.length).toBe(7)
   const keys = new Set<string>()
   for (const q of quiz.questions) {
@@ -127,16 +146,40 @@ test('Gerçek MiniLM ile yüklemeden sınav sonucuna, çevrimdışı devam ve PD
   }
   expect(keys.size).toBe(7)
   await expect(page.locator('[data-result="correct"]')).toHaveCount(0)
+  await expect(source(page)).toHaveCount(0)
+  const other = await context.newPage()
+  await setup(other)
+  await btn(other, 'Sınava devam et').click()
   await options(page).nth(quiz.questions[0].correct).click()
-  await btn(page, 'Sonraki').click()
-  await options(page)
-    .nth((quiz.questions[1].correct + 1) % 4)
+  await checkFeedback(page, quiz, 0, quiz.questions[0].correct)
+  // A stale tab cannot replace the first graded answer.
+  await options(other)
+    .nth((quiz.questions[0].correct + 1) % 4)
     .click()
+  await expect(other.locator('.toast')).toContainText('başka bir sekmede değişti')
+  await other.close()
+  expect((await session(page)).answers[0]).toBe(quiz.questions[0].correct)
+  const firstPage = quiz.questions[0].choices[quiz.questions[0].correct].page
+  await source(page).click()
+  await expect(
+    page.locator('.reader canvas[aria-label="Orijinal sayfa ' + firstPage + '"]'),
+  ).toBeVisible()
+  await btn(page, 'Okuyucuyu kapat').click()
+  await btn(page, 'Sonraki').click()
+  await expect(source(page)).toHaveCount(0)
+  const wrong = (quiz.questions[1].correct + 1) % 4
+  await page.setViewportSize({ width: 320, height: 568 })
+  await options(page).nth(wrong).click()
+  await checkFeedback(page, quiz, 1, wrong)
+  await expect(page.getByText(/^Doğru cevap · /)).toBeInViewport({ ratio: 1 })
   await btn(page, 'Sonraki').click()
   await page.reload()
   await btn(page, 'Sınav oluştur').click()
   await btn(page, 'Sınava devam et').click()
   await expect(page.getByText('Soru 3 / 7')).toBeVisible()
+  await expect(source(page)).toHaveCount(0)
+  await btn(page, 'Önceki').click()
+  await checkFeedback(page, quiz, 1, wrong)
   for (const width of [1440, 820, 390, 320]) {
     await page.setViewportSize({ width, height: 820 })
     expect(
@@ -162,12 +205,33 @@ test('Gerçek MiniLM ile yüklemeden sınav sonucuna, çevrimdışı devam ve PD
   await btn(page, 'Okuyucuyu kapat').click()
   await btn(page, 'Yanlış ve boşları çöz').click()
   await expect(page.getByText('Soru 1 / 6')).toBeVisible()
+  await expect(source(page)).toHaveCount(0)
+  const retry = await session(page)
+  expect(retry.feedback).toBe('immediate')
+  await options(page).first().click()
+  await checkFeedback(page, retry, 0, 0)
   await btn(page, 'Sınavlarım').click()
   await context.setOffline(true)
+  await page.getByRole('radio', { name: 'Sınav sonunda' }).check()
   await btn(page, '20').click()
   await btn(page, 'Sınavı hazırla').click()
   await expect(options(page)).toHaveCount(4, { timeout: 35000 })
   await expect(page.getByText(/20 sorudan .* yeterli kaynak bulundu/)).toBeVisible()
+  const exam = await session(page)
+  expect(exam.feedback).toBe('end')
+  await options(page).first().click()
+  await expect(options(page).first()).toHaveAttribute('aria-pressed', 'true')
+  await expect(source(page)).toHaveCount(0)
+  await expect(options(page).first()).not.toHaveAttribute('data-result', /correct|wrong/)
+  await options(page).nth(1).click()
+  await expect(options(page).nth(1)).toHaveAttribute('aria-pressed', 'true')
+  await options(page).nth(1).click()
+  await expect(options(page).nth(1)).toHaveAttribute('aria-pressed', 'false')
+  await options(page).first().click()
+  await btn(page, exam.questions.length + '. soru').click()
+  await btn(page, 'Sınavı bitir').click()
+  await btn(page, 'Boşlarla bitir').click()
+  await checkFeedback(page, exam, 0, 0)
   await context.setOffline(false)
   if (process.env.PROD) {
     await btn(page, 'Sınavlarım').click()

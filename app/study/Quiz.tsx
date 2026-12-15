@@ -24,6 +24,7 @@ import {
   questionSource,
   saveSession,
   sessionKey,
+  type FeedbackTiming,
   type QuizSession,
 } from '@/lib/quiz-session'
 import { DocSelect, Heading, useDesk, type Screen } from './Desk'
@@ -52,6 +53,7 @@ export function Quiz({ screen }: { screen: Screen }) {
   const { notes, notify } = useDesk()
   const [selected, setSelected] = useState(screen.source?.doc ?? screen.id ?? notes[0]?.id)
   const [count, setCount] = useState('10')
+  const [feedback, setFeedback] = useState<FeedbackTiming>('immediate')
   const [progress, setProgress] = useState('')
   const [error, setError] = useState('')
   const [session, setSession] = useState<QuizSession>()
@@ -113,6 +115,7 @@ export function Quiz({ screen }: { screen: Screen }) {
       const result = await prepareQuiz(
         note,
         Number(count),
+        feedback,
         (message) => {
           if (!signal.aborted) setProgress(message)
         },
@@ -178,6 +181,10 @@ export function Quiz({ screen }: { screen: Screen }) {
                 <small>
                   {current.name} · {previous.answers.filter((a) => a !== null).length} /{' '}
                   {previous.questions.length} yanıt
+                  {!previous.done &&
+                    (previous.feedback === 'immediate'
+                      ? ' · Anında geri bildirim'
+                      : ' · Cevaplar sınav sonunda')}
                 </small>
               </div>
               <button
@@ -194,10 +201,7 @@ export function Quiz({ screen }: { screen: Screen }) {
           <section className={'vPanel ' + styles.setup}>
             <div>
               <h2>Slayttan çoktan seçmeli sınav</h2>
-              <p>
-                MiniLM notundaki kavramları ve benzer seçenekleri seçer. Her sorunun kaynağını sınav
-                sonunda görebilirsin.
-              </p>
+              <p>MiniLM, notundaki cümlelerden dört seçenekli sorular hazırlar.</p>
             </div>
             <div>
               <label htmlFor="quiz-count">Soru sayısı</label>
@@ -228,6 +232,34 @@ export function Quiz({ screen }: { screen: Screen }) {
                   : '1 ile 50 arasında bir tam sayı gir.'}
               </small>
             </div>
+            <fieldset className={styles.feedback}>
+              <legend>Doğru cevaplar</legend>
+              <div>
+                <label className="row">
+                  <input
+                    type="radio"
+                    name="feedback"
+                    checked={feedback === 'immediate'}
+                    onChange={() => setFeedback('immediate')}
+                  />
+                  Hemen göster
+                </label>
+                <label className="row">
+                  <input
+                    type="radio"
+                    name="feedback"
+                    checked={feedback === 'end'}
+                    onChange={() => setFeedback('end')}
+                  />
+                  Sınav sonunda
+                </label>
+              </div>
+              <small>
+                {feedback === 'immediate'
+                  ? 'İlk seçimin kilitlenir. Doğru şıkkı ve slayttaki kaynağını hemen görürsün.'
+                  : 'Sınavı bitirene kadar yanıtlarını değiştirebilir veya geri alabilirsin.'}
+              </small>
+            </fieldset>
             <div className={styles.info}>
               <LockKeyhole />
               <div>
@@ -332,13 +364,16 @@ function Round({
   const [saving, setSaving] = useState(false)
   const [confirm, setConfirm] = useState(false)
   const [review, setReview] = useState(0)
-  const { questions, answers, done, requested } = session
+  const { questions, answers, done, requested, feedback = 'end' } = session
   const i = done ? review : session.current
   const q = questions[i]
+  const instant = feedback === 'immediate'
+  const revealed = done || (instant && answers[i] !== null)
   const key = q.choices[q.correct]
   const view = questionView(q)
   const score = grade(questions, answers)
   const top = useRef<HTMLDivElement>(null)
+  const verdict = useRef<HTMLDivElement>(null)
   function scroll() {
     requestAnimationFrame(() => top.current?.scrollIntoView({ block: 'nearest' }))
   }
@@ -350,6 +385,8 @@ function Round({
       setConfirm(false)
       update(next)
       if (next.done || next.current !== session.current || create) scroll()
+      else if (instant)
+        requestAnimationFrame(() => verdict.current?.scrollIntoView({ block: 'nearest' }))
     } catch (e) {
       notify(errorText(e))
     } finally {
@@ -398,7 +435,9 @@ function Round({
               <button
                 className="outline"
                 disabled={saving}
-                onClick={() => void commit(newSession(note, score.retry, score.retry.length), true)}
+                onClick={() =>
+                  void commit(newSession(note, score.retry, score.retry.length, feedback), true)
+                }
               >
                 <RotateCcw /> Yanlış ve boşları çöz
               </button>
@@ -429,16 +468,16 @@ function Round({
         />
         <h2>{view.title}</h2>
         <div className={styles.stem}>{view.body}</div>
-        <div className={styles.options} role="group" aria-label="Seçenekler">
+        <div key={i} className={styles.options} role="group" aria-label="Seçenekler">
           {view.options.map((answer, j) => {
             const selected = answers[i] === j
-            const correct = done && q.correct === j
-            const incorrect = done && selected && !correct
+            const correct = revealed && q.correct === j
+            const incorrect = revealed && selected && !correct
             return (
               <button
                 key={j}
                 aria-pressed={selected}
-                disabled={saving || done}
+                disabled={saving || revealed}
                 data-result={correct ? 'correct' : incorrect ? 'wrong' : undefined}
                 onClick={() => {
                   const updated = answers.slice()
@@ -457,9 +496,18 @@ function Round({
             )
           })}
         </div>
-        {done && (
+        {revealed && (
           <div className={styles.source}>
-            <strong>Doğru cevap · {'ABCD'[q.correct]}</strong>
+            <div ref={verdict} className={styles.verdict} role="status">
+              {answers[i] === null ? null : answers[i] === q.correct ? (
+                <Check aria-label="Doğru" />
+              ) : (
+                <span>
+                  <X /> Yanlış
+                </span>
+              )}
+              <strong>Doğru cevap · {'ABCD'[q.correct]}</strong>
+            </div>
             <p>
               {key.quote.slice(0, key.offset)}
               <mark>{key.text}</mark>
@@ -525,7 +573,7 @@ function Round({
             data-result={
               answers[j] === null
                 ? 'empty'
-                : done
+                : done || instant
                   ? answers[j] === item.correct
                     ? 'correct'
                     : 'wrong'

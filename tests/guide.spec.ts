@@ -40,6 +40,8 @@ test.describe('Kullanım kılavuzu', () => {
     await expect(view(page)).toContainText('Slayttan sınav oluştur')
     await btn(page, 'Sonraki sayfa').click()
     await expect(picker(page)).toHaveValue('8')
+    await expect(view(page)).toContainText('Hemen göster')
+    await expect(view(page)).toContainText('Sınav sonunda')
     await page.keyboard.press('ArrowLeft')
     await expect(picker(page)).toHaveValue('7')
     await btn(page, 'Kısa yardım').click()

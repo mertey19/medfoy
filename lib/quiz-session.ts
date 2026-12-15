@@ -5,25 +5,35 @@ import { embedQuizBatch, prepareQuizModel } from './models'
 import { candidatesForPage, verifyFragment, type Candidate } from './quiz-source'
 import { composeQuiz, embeddingInputs, validCount, type QuizQuestion } from './quiz'
 
+export type FeedbackTiming = 'immediate' | 'end'
+
 export type QuizSession = {
   id: string
   doc: string
   hash: string
   revision: number
   requested: number
+  // Older saved exams only revealed the key after the last question.
+  feedback?: FeedbackTiming
   questions: QuizQuestion[]
   answers: (number | null)[]
   current: number
   done: boolean
 }
 export const sessionKey = (id: string) => 'quiz:' + id
-export function newSession(note: Note, questions: QuizQuestion[], requested: number): QuizSession {
+export function newSession(
+  note: Note,
+  questions: QuizQuestion[],
+  requested: number,
+  feedback: FeedbackTiming,
+): QuizSession {
   return {
     id: crypto.randomUUID(),
     doc: note.id,
     hash: note.hash,
     revision: note.textRevision ?? 0,
     requested,
+    feedback,
     questions,
     answers: Array(questions.length).fill(null),
     current: 0,
@@ -70,7 +80,14 @@ export async function saveSession(session: QuizSession, create = false) {
     const note = await db.notes.get(session.doc)
     if (!note || !matchesSession(note, session)) throw Error(changed)
     const saved = (await db.jobs.get(key))?.value as QuizSession | undefined
-    if (!create && (saved?.id !== session.id || saved.done))
+    if (
+      !create &&
+      (saved?.id !== session.id ||
+        saved.done ||
+        saved.feedback !== session.feedback ||
+        (saved.feedback === 'immediate' &&
+          saved.answers.some((answer, i) => answer !== null && answer !== session.answers[i])))
+    )
       throw Error('Bu sınav başka bir sekmede değişti. Kayıtlı sınavı yeniden aç.')
     if (create || session.done) await checkSources(note, session.questions)
     await db.jobs.put({ id: key, value: session })
@@ -121,6 +138,7 @@ async function selectPassages(
 export async function prepareQuiz(
   note: Note,
   count: number,
+  feedback: FeedbackTiming,
   progress: (t: string) => void,
   signal: AbortSignal,
 ) {
@@ -146,7 +164,7 @@ export async function prepareQuiz(
   progress('Cevaplar ve kaynak sayfalar kontrol ediliyor…')
   const questions = composeQuiz(samples, vectors, count)
   if (!questions.length) throw Error(insufficient)
-  const session = newSession(note, questions, count)
+  const session = newSession(note, questions, count, feedback)
   signal.throwIfAborted()
   await saveSession(session, true)
   return session
