@@ -214,7 +214,14 @@ export async function addNote(
     exam = false,
     restoreId,
     background = false,
-  }: { replace?: Note; exam?: boolean; restoreId?: string; background?: boolean } = {},
+    reuseLesson = false,
+  }: {
+    replace?: Note
+    exam?: boolean
+    restoreId?: string
+    background?: boolean
+    reuseLesson?: boolean
+  } = {},
 ) {
   // Preserve selection order for version comparisons even if the smaller file finishes first.
   const created = Math.max(Date.now(), lastCreated + 1)
@@ -224,6 +231,7 @@ export async function addNote(
   const hash = await digest(file)
   return exclusive(hash, async () => {
     const same = await db.notes.where('hash').equals(hash).first()
+    if (reuseLesson && !exam && same && !same.exam && same.store !== 'missing') return same
     if (same && same.store !== 'missing') throw Error('Bu dosya zaten ekli · ' + same.name)
     if (replace?.store === 'missing' && hash !== replace.hash)
       throw Error('İçerik özeti eşleşmedi. Yedekteki orijinali seçin.')

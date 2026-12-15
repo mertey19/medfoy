@@ -12,6 +12,7 @@ import {
   ArrowLeft,
   BookOpen,
   ListChecks,
+  ClipboardList,
   Files,
   Images,
   ChartColumn,
@@ -30,6 +31,11 @@ import { clamp, locationOf } from '@/lib/geometry'
 import { Paper } from '../Paper'
 
 export const tools = {
+  quiz: {
+    title: 'Sınav oluştur',
+    Icon: ClipboardList,
+    description: 'Slayttan çoktan seçmeli sorular',
+  },
   question: {
     title: 'Şık Otopsisi',
     Icon: ListChecks,

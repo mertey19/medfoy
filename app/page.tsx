@@ -13,6 +13,7 @@ import {
   CircleHelp,
   CloudOff,
   CloudUpload,
+  ClipboardList,
   FileSearch,
   FileText,
   FolderOpen,
@@ -633,7 +634,12 @@ export default function Home() {
   const compactLayout = hasSearched || !!readerNote
   const studyTools = (
     <section className="toolSection">
-      <h2>Çalışma araçları</h2>
+      <div className="row between wrap quizEntry">
+        <h2>Çalışma araçları</h2>
+        <button onClick={() => openTool({ name: 'quiz', id: scopedNotes[0]?.id })}>
+          <ClipboardList /> Sınav oluştur
+        </button>
+      </div>
       <Shortcuts view="work" />
     </section>
   )
@@ -1430,6 +1436,12 @@ export default function Home() {
                 </>
               )}
             </div>
+            <footer className="designCredit" lang="en">
+              <span>
+                Designed by <strong>Mert Erdoğan Yıldırım</strong>
+              </span>
+              <span>Hacettepe University</span>
+            </footer>
           </main>
           {!readerNote && !panel && <Navigation mobile {...navigation} />}
         </div>

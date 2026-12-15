@@ -592,6 +592,38 @@ main {
   margin: clamp(30px, 5.5vh, 65px) auto 60px;
   container-type: inline-size;
 }
+.designCredit {
+  max-width: 920px;
+  margin: 24px auto 0;
+  padding: 18px 0 26px;
+  border-top: 1px solid var(--line);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 4px 10px;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.5;
+  text-align: center;
+}
+.designCredit strong {
+  color: var(--secondary);
+}
+.designCredit span + span::before {
+  content: '·';
+  color: var(--green);
+  margin-right: 10px;
+  font-weight: 700;
+}
+@container (max-width: 480px) {
+  .designCredit {
+    flex-direction: column;
+  }
+  .designCredit span + span::before {
+    display: none;
+  }
+}
 .heading {
   margin-bottom: 27px;
 }

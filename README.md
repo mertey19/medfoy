@@ -32,6 +32,14 @@ npm start -- --port 3100
 
 Bir de [örnek soruyu](public/samples/Soru.png) yapıştırıp **Tüm soruyu oku** seçeneğini dene. Kaydetmeden önce uygulamanın okuduğu soru kökünü ve şıkları görselle karşılaştır.
 
+## Slayttan sınav hazırla
+
+**Sınav oluştur** düğmesine basıp 1–50 arasında bir soru sayısı seç. **Yeni slayt yükle ve başlat** ile PDF seçtiğinde tarama biter bitmez sınav hazırlanır. Daha önce yüklediğin bir not için kütüphaneden belgeyi seçip **Sınavı hazırla** düğmesine basabilirsin.
+
+İlk kullanımda çok dilli MiniLM modeli Hugging Face üzerinden indirilir (yaklaşık 137 MB). Model cihazında çalışır. Sınav için ücretli API gerekmez ve PDF içeriği model sağlayıcısına gönderilmez. Model, nottaki cümlelerle kavramları karşılaştırır ve aynı nottan dört seçenek bulur. Yeterli okunaklı kaynak yoksa soru sayısı azalabilir.
+
+Bu tarayıcıda her notun son sınavı saklanır. Kaldığın yerden devam edebilir, sınav sonunda **Kaynağı aç** ile doğru yanıtı slaytta inceleyebilir ve yanlış veya boş bıraktığın soruları tekrar çözebilirsin. Cevap anahtarı taranan metne dayanır. Özellikle görsel sayfalarda OCR hatası olabileceği için özgün sayfayı kontrol et.
+
 ## Konuyu kendi kelimelerinle ara
 
 **Notlarımda bul** sekmesine kısa bir konu yaz. **Tüm kütüphane** seçiliyken **Konu aralıkları** her hazır ders notunda konunun işlendiği sayfaları gruplar. Aralığa dokununca ilk sayfa açılır. **Sayfalar** ile doğrudan istediğin sayfaya gidebilirsin. Kapsamı bir dersle veya belge grubuyla da sınırlayabilirsin.

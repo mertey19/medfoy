@@ -184,7 +184,35 @@ def topic_search():
     c.save()
 
 
+def quiz_slides():
+    c = start(tmp / "ders-slaytlari.pdf")
+    for title, line in [
+        ("Denizcilik", "Pusula, denizcilerin yön tayininde kullandığı manyetik araçtır."),
+        ("Gözlem", "Teleskop uzak yıldızlardan gelen ışığı bir araya toplar."),
+        ("Hava olayları", "Barometre, atmosfer basıncını ölçen bir alettir."),
+        ("Çizim", "Pergel kullanarak farklı yarıçaplarda çember çizilebilir."),
+        ("Zaman ölçümü", "Kronometre kısa zaman aralıklarının ölçümünde kullanılır."),
+        ("Arazi", "Altimetre deniz seviyesine göre yüksekliği gösterir."),
+        ("Işık", "Prizma beyaz ışığı farklı renklere ayırabilir."),
+        ("Atölye", "Cetvel düz çizgiler çizmek amacıyla kullanılır."),
+        ("Laboratuvar", "Mikroskop küçük nesneleri büyüterek incelenmesini sağlar."),
+        ("Harita", "Ölçek haritadaki uzunluk ile gerçek uzaklık arasındaki orandır."),
+        ("Jeoloji", "Sismograf yer hareketlerini kaydeden bir cihazdır."),
+        ("Sıcaklık", "Termometre sıcaklık değişimlerini ölçmek için kullanılır."),
+    ]:
+        write(c, 48, 65, title, 26, "Bold")
+        write(c, 48, 166, line, 17)
+        c.showPage()
+    write(c, 48, 75, "Çıkmış sorular", 24, "Bold")
+    write(c, 48, 164, "A) Sınav kâğıdı ders notu kaynağı olarak değerlendirilmez.")
+    write(c, 48, 209, "B) Gözlem")
+    write(c, 48, 246, "C) Kuzey")
+    c.showPage()
+    c.save()
+
+
 if __name__ == "__main__":
+    quiz_slides()
     topic_search()
     semantic_search()
     sample()

@@ -1,0 +1,263 @@
+.setup,
+.round,
+.question,
+.top,
+.options,
+.busy {
+  display: grid;
+  gap: 16px;
+  grid-template-columns: minmax(0, 1fr);
+  overflow-wrap: anywhere;
+}
+.setup,
+.round,
+.busy,
+.saved {
+  width: min(100%, 760px);
+  margin-inline: auto;
+}
+.setup p,
+.setup small,
+.info small {
+  margin-top: 6px;
+  line-height: 1.55;
+}
+.setup > button,
+.question button,
+.saved button {
+  min-height: 44px;
+}
+.setup > button + small {
+  margin-top: -8px;
+}
+.setup select {
+  text-overflow: ellipsis;
+}
+.saved,
+.summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 14px;
+  justify-content: space-between;
+  margin-bottom: 14px;
+}
+.saved div {
+  flex: 1 1 210px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.counts {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr)) minmax(76px, 1.3fr);
+  gap: 8px;
+  margin: 10px 0;
+}
+.counts button,
+.numbers button {
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--ink);
+  min-height: 42px;
+}
+.counts button[aria-pressed='true'],
+.counts button:hover,
+.numbers button:hover,
+.numbers button[data-result='chosen'] {
+  background: var(--soft);
+  border-color: var(--green);
+  color: var(--green);
+}
+.info,
+.source {
+  background: var(--wash);
+  border-radius: 13px;
+  padding: 15px;
+  font-size: 14px;
+}
+.info {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+}
+.info svg {
+  color: var(--green);
+}
+.info button {
+  margin-top: 6px;
+}
+.busy {
+  justify-items: center;
+  text-align: center;
+  padding-block: 50px;
+}
+.busy > svg {
+  width: 34px;
+  height: 34px;
+  color: var(--green);
+}
+.top {
+  gap: 10px;
+  scroll-margin-top: 18px;
+}
+.top p {
+  padding: 10px 15px;
+  border-radius: 10px;
+  background: var(--soft);
+  color: var(--ink);
+}
+.summary {
+  margin: 0;
+  justify-content: space-around;
+}
+.summary > div {
+  display: grid;
+  text-align: center;
+  gap: 2px;
+  font-size: 13px;
+  color: var(--muted);
+}
+.summary b {
+  font-size: 23px;
+  color: var(--ink);
+  letter-spacing: -0.6px;
+}
+.summary > div:first-child b {
+  color: var(--green);
+}
+.question progress {
+  width: 100%;
+  height: 6px;
+  border: none;
+  accent-color: var(--green);
+  overflow: hidden;
+  border-radius: 12px;
+  background: var(--line);
+}
+.question progress::-webkit-progress-bar {
+  background: var(--line);
+}
+.question progress::-webkit-progress-value {
+  background: var(--green);
+}
+.question h2 {
+  font-size: 19px;
+}
+.stem {
+  font-size: 17px;
+  line-height: 1.55;
+  border-left: 3px solid var(--green);
+  padding: 5px 8px 5px 14px;
+}
+.options {
+  gap: 10px;
+}
+.options button {
+  padding: 12px;
+  color: var(--ink);
+  border: 1px solid var(--line);
+  text-align: left;
+  justify-content: flex-start;
+  font-size: 15px;
+  font-weight: 510;
+  gap: 12px;
+  line-height: 1.45;
+}
+.options button > span:first-child {
+  display: grid;
+  place-items: center;
+  background: var(--wash);
+  color: var(--secondary);
+  font-weight: 650;
+  width: 30px;
+  height: 30px;
+  border-radius: 9px;
+  flex-shrink: 0;
+}
+.options button > svg {
+  margin-left: auto;
+}
+.options button:disabled {
+  opacity: 1;
+}
+.options button[aria-pressed='true'],
+.options button[data-result='correct'],
+.numbers button[data-result='correct'] {
+  background: var(--soft);
+  color: var(--green);
+  border-color: var(--green);
+}
+.options button[aria-pressed='true'] > span:first-child,
+.options button[data-result='correct'] > span:first-child {
+  background: var(--green);
+  color: var(--surface);
+}
+.options button[data-result='wrong'],
+.numbers button[data-result='wrong'],
+.setup p.error {
+  background: color-mix(in srgb, var(--red) 9%, var(--surface));
+  color: var(--red);
+  border-color: var(--red);
+}
+.setup p.error {
+  padding: 12px;
+  border-radius: 10px;
+}
+.options button[data-result='wrong'] > span:first-child {
+  background: var(--red);
+}
+.source p {
+  margin: 9px 0;
+  color: var(--ink);
+}
+.source mark {
+  background: color-mix(in srgb, var(--green) 18%, var(--surface));
+  color: var(--ink);
+  font-weight: 650;
+}
+.numbers {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 4px;
+  margin-bottom: 20px;
+}
+.numbers button {
+  width: 42px;
+}
+.numbers button[aria-current] {
+  outline: 2px solid var(--green);
+  outline-offset: 1px;
+}
+@media (max-width: 540px) {
+  .counts {
+    gap: 5px;
+  }
+  .counts button {
+    padding: 5px;
+  }
+  .setup,
+  .question {
+    gap: 13px;
+  }
+  .question h2 {
+    font-size: 17px;
+  }
+  .stem,
+  .options button {
+    font-size: 15px;
+  }
+  .options button {
+    padding: 10px;
+    gap: 9px;
+  }
+  .info {
+    padding: 12px;
+  }
+  .summary > button {
+    width: 100%;
+  }
+  .saved button {
+    flex: 1 1 auto;
+  }
+}

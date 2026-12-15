@@ -13,7 +13,7 @@ let idleTimer: ReturnType<typeof setTimeout> | undefined
 const waiting = new Map<
   number,
   {
-    resolve: (value: Record<string, number>) => void
+    resolve: (value: unknown) => void
     reject: (error: Error) => void
     progress?: (v: string) => void
   }
@@ -26,8 +26,11 @@ function closeWorker(message: string) {
   w = undefined
 }
 
-function job(data: Record<string, unknown>, progress?: (v: string) => void) {
-  return new Promise<Record<string, number>>((resolve, reject) => {
+function job<T = Record<string, number>>(
+  data: Record<string, unknown>,
+  progress?: (v: string) => void,
+) {
+  return new Promise<T>((resolve, reject) => {
     clearTimeout(idleTimer)
     if (!w) {
       w = new Worker('/runtime/vectors.js', { type: 'module' })
@@ -46,9 +49,32 @@ function job(data: Record<string, unknown>, progress?: (v: string) => void) {
       w.onerror = () => closeWorker('Model işçisi kapandı.')
     }
     const id = ++seq
-    waiting.set(id, { resolve, reject, progress })
+    waiting.set(id, { resolve: (value) => resolve(value as T), reject, progress })
     w.postMessage({ ...data, job: id })
   })
+}
+// Installation is independent of the search index. A quiz must never start
+// indexing other documents or put any user text in a download request.
+export async function prepareQuizModel(progress: (v: string) => void) {
+  if ((await db.prefs.get('text')) || (await db.prefs.get('quiz-model'))) return
+  await room(models.text.size * 1e6)
+  progress('MiniLM indiriliyor…')
+  await job({ kind: 'text', download: true }, progress)
+  await db.prefs.put({ key: 'quiz-model', value: 'on' })
+}
+
+export async function embedQuizBatch(phrases: string[]) {
+  if (!phrases.length || phrases.length > 6) throw Error('Geçersiz metin grubu.')
+  const values = await job<Float32Array>({ kind: 'text', phrases })
+  if (
+    !(values instanceof Float32Array) ||
+    !values.length ||
+    values.length % phrases.length !== 0 ||
+    !values.every(Number.isFinite)
+  )
+    throw Error('Model yanıtı okunamadı. Sayfayı yenileyip tekrar dene.')
+  const width = values.length / phrases.length
+  return phrases.map((_, i) => values.subarray(i * width, (i + 1) * width))
 }
 async function indexText(progress: (v: string) => void, signal?: AbortSignal) {
   const notes = (await db.notes.toArray()).filter(
@@ -124,6 +150,7 @@ export async function buildVectors(
   return count
 }
 export async function clearModel(kind: Model) {
+  if (kind === 'text') await db.prefs.delete('quiz-model')
   await db.prefs.delete(kind)
   await db.vectors
     .where('id')

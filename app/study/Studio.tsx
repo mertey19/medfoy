@@ -6,6 +6,7 @@ import { type Screen, useDesk, tools, CurrentTool } from './Desk'
 import { Archive, Autopsy } from './Questions'
 import { Vision } from './Vision'
 import { Practice } from './Practice'
+import { Quiz } from './Quiz'
 import { Difference } from './Difference'
 import { Cards } from './Cards'
 import { Review } from './Review'
@@ -20,12 +21,13 @@ const menus: Record<Menu, Screen['name'][]> = {
   history: [],
   work: ['question', 'archive', 'vision'],
   notes: ['archive', 'map', 'vision', 'audio', 'diff', 'cards'],
-  saved: ['review', 'practice', 'plan', 'cards'],
-  reader: ['map', 'practice', 'vision', 'cards', 'audio', 'diff', 'class'],
+  saved: ['quiz', 'practice', 'review', 'plan', 'cards'],
+  reader: ['map', 'practice', 'quiz', 'vision', 'cards', 'audio', 'diff', 'class'],
   exam: ['archive'],
 }
 
 const screens = {
+  quiz: Quiz,
   question: Autopsy,
   archive: Archive,
   vision: Vision,

@@ -89,6 +89,7 @@ export async function forget(n: Note) {
   }
   await db.transaction('rw', [db.notes, db.pages, db.vectors, db.jobs], async () => {
     await db.jobs.delete('scan:' + n.id)
+    await db.jobs.delete('quiz:' + n.id)
     await db.jobs
       .where('id')
       .startsWith('pixels:' + n.id + ':')

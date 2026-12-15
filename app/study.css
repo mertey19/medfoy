@@ -18,6 +18,21 @@
 .toolsGrid.view-saved {
   grid-template-columns: repeat(2, minmax(0, 1fr));
 }
+.quizEntry {
+  margin-bottom: 10px;
+}
+.toolSection .quizEntry h2 {
+  margin: 0;
+}
+.quizEntry button {
+  background: var(--soft);
+  font-size: 13px;
+  min-height: 38px;
+}
+.quizEntry button:hover {
+  background: var(--green);
+  color: var(--surface);
+}
 .toolsGrid button {
   width: 100%;
   min-width: 0;
