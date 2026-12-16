@@ -69,6 +69,14 @@ import { Guide } from './Guide'
 import { Navigation, NoRecords, StartLibrary, useWorkspaceLayout, type View } from './Workspace'
 
 const hasSearchTerms = (text: string) => /[\p{L}\d]/u.test(text)
+
+const matchLabels: Record<NonNullable<Hit['match']>['kind'], string> = {
+  semantic: 'Anlamca benzer',
+  code: 'Kısaltma eşleşmesi',
+  partial: 'Kısmi eşleşme',
+  lines: 'Ardışık satırlar',
+  close: 'Benzer yazım',
+}
 // These numeric IDs also appear in saved searches and older .mfy backups.
 const searchTabs = [
   {
@@ -1206,15 +1214,7 @@ export default function Home() {
                             )}
                             {selectedHit.match && (
                               <p className="matchNote">
-                                <strong>
-                                  {selectedHit.match.kind === 'semantic'
-                                    ? 'Anlamca benzer'
-                                    : selectedHit.match.kind === 'partial'
-                                      ? 'Kısmi eşleşme'
-                                      : selectedHit.match.kind === 'lines'
-                                        ? 'Ardışık satırlar'
-                                        : 'Benzer yazım'}
-                                </strong>
+                                <strong>{matchLabels[selectedHit.match.kind]}</strong>
                                 {selectedHit.match.words.length > 0 && (
                                   <span>{selectedHit.match.words.join(' · ')}</span>
                                 )}

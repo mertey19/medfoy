@@ -1,15 +1,23 @@
 import { near, normalize, normalizedTerms, negative } from './terms'
+import { codePrefix, compactCodes, joinInitials } from './search-codes'
 
 // Only retrieval expands shorthand. Keep the words in quotations, OCR text,
 // answer checking and the original index intact.
 export function searchTerms(text: string) {
   return indexedTerms(normalize(text))
 }
-export function indexedTerms(text: string) {
+export function indexedTerms(text: string, pattern?: RegExp) {
   if (!text) return []
-  return normalizedTerms(
-    text.replace(/\b(?:g i s|gis|gastro ?intestinal)(?: sistem(?:i|inde|in|inin)?)?\b/g, 'gis'),
+  const joined = compactCodes(joinInitials(text), pattern).replace(
+    /\b(?:gis|gastro ?intestinal)(?: sistem(?:i|inde|in|inin)?)?\b/g,
+    'gis',
   )
+  // Keep the suffix of e.g. HNF1a intact. Only the ordinary parts go through
+  // the measurement tokenizer which deliberately separates "25mg" into two terms.
+  if (!/\d/.test(joined)) return normalizedTerms(joined)
+  const chunks = joined.split(/(?:^| )([a-z]{2,6}\d{1,4}[a-zα-ω]?)(?= |$)/u)
+  if (chunks.length === 1) return normalizedTerms(joined)
+  return chunks.flatMap((s, i) => (i % 2 ? [s] : normalizedTerms(s)))
 }
 
 // Compare inflections, not arbitrary shared prefixes. Keep derivations below
@@ -43,6 +51,7 @@ function withinTwo(a: string, b: string) {
 
 export function similarity(a: string, b: string) {
   if (a === b) return 1
+  if (codePrefix(a, b)) return 0.84
   if (a === 'gis' || b === 'gis') {
     const long = a === 'gis' ? b : a
     return long.length >= 14 ? near('gastrointestinal', long) : 0
@@ -57,6 +66,7 @@ export function similarity(a: string, b: string) {
   }
   const shorter = a.length < b.length ? a : b
   const longer = a.length < b.length ? b : a
+  if (longer === shorter + 'la' || longer === shorter + 'le') return 0.82
   if (/(?:da|de|ta|te)$/.test(shorter) && longer === shorter + 'ki') return 0.82
   const simple = near(a, b)
   if (simple) return simple
@@ -90,7 +100,7 @@ export function matcher(query: string[]) {
 
 export function matchingWords(text: string, query: string[]) {
   const matches = new Map<string, string>()
-  for (const word of text.match(/[\p{L}\p{M}]+/gu) ?? []) {
+  for (const word of text.match(/[\p{L}\p{M}][\p{L}\p{M}\d]*/gu) ?? []) {
     const [term] = searchTerms(word)
     if (term && term.length >= 3 && word.length <= 50 && query.some((q) => similarity(q, term) > 0))
       matches.set(term, word)

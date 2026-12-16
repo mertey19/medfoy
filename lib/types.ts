@@ -72,7 +72,7 @@ export type Hit = {
   block: Block
   score: number
   candidate: boolean
-  match?: { kind: 'partial' | 'close' | 'lines' | 'semantic'; words: string[] }
+  match?: { kind: 'partial' | 'close' | 'lines' | 'semantic' | 'code'; words: string[] }
   question?: boolean
 }
 export type ReaderTarget = { id: string; hash: string; page: number; block?: Block }

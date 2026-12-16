@@ -30,6 +30,38 @@ function find(query: string, pages: Scan[], notes = [first, second]) {
   return index?.results() ?? []
 }
 
+test('Kısa kodlar bütün notlarda bulunur, tam kodun son harfi ve numarası korunur', () => {
+  const scans = [
+    page(first, 1, '1'),
+    page(first, 9, 'Kart HNF1a'),
+    page(first, 10, 'Kart HNF1b'),
+    page(first, 11, 'Kart HNF10'),
+    page(first, 16, 'Hangisi?\nA) HNF1-a\nB) Kalem\nC) Kule'),
+    page(second, 3, 'Kart HNF-1A'),
+  ]
+  const spans = (s: string) =>
+    find(s, scans).map((r) => [r.documentId, r.ranges.map((g) => [g.start, g.evidence.length])])
+  assert.deepEqual(spans('H.N.F.'), [
+    [first.id, [[9, 3]]],
+    [second.id, [[3, 1]]],
+  ])
+  assert.deepEqual(spans('HNF1'), [
+    [first.id, [[9, 2]]],
+    [second.id, [[3, 1]]],
+  ])
+  for (const query of ['HNF1A', 'HNF 1 a', 'HNF-1A hangi sayfada?'])
+    assert.deepEqual(
+      spans(query),
+      [
+        [first.id, [[9, 1]]],
+        [second.id, [[3, 1]]],
+      ],
+      query,
+    )
+  assert.deepEqual(spans('HNF1B'), [[first.id, [[10, 1]]]])
+  assert.deepEqual(spans('HNF4A'), [])
+})
+
 test('Aynı konu sayısal sırada, kesit sınırından ve tarama paketinden bağımsız birleştirilir', () => {
   const index = topicIndex({
     notes: [first],

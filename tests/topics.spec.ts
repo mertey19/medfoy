@@ -8,6 +8,37 @@ async function find(page: Page, text = 'Güneş saati') {
   await expect(btn(page, 'Kaynağı bul')).toBeEnabled({ timeout: 20000 })
 }
 
+test('Kısa kod önce anlatımı gösterir, farklı son harf için sonuç üretmez', async ({ page }) => {
+  await page.goto('/')
+  await page.locator('#files').setInputFiles('tmp/pdfs/kodlar.pdf')
+  await expect(page.getByText(/3\/3 sayfa hazır/).first()).toBeVisible({ timeout: 25000 })
+  const crop = page.getByTestId('crop').first()
+  const ranges = page.getByRole('region', { name: 'Konu aralıkları' })
+  for (const [width, query] of [
+    [390, 'HNF'],
+    [820, 'h.n.f.'],
+    [1440, 'HNF-1A'],
+  ] as const) {
+    await page.setViewportSize({ width, height: 844 })
+    await find(page, query)
+    await expect(crop).toHaveAttribute('data-page', '2')
+    await expect(ranges.getByRole('button', { name: /aralığını aç/ })).toHaveCount(1)
+    await expect(btn(page, 'kodlar.pdf, s. 2 aralığını aç')).toBeVisible()
+    if (query !== 'HNF-1A') {
+      await expect(page.locator('.matchNote strong')).toHaveText('Kısaltma eşleşmesi')
+      await expect(page.locator('.matchNote span')).toHaveText('HNF1a')
+    }
+    await expect(page.locator('.questionNotice')).toHaveCount(0)
+    await page.getByRole('button', { name: /Soru sayfası.*3/ }).click()
+    await expect(crop).toHaveAttribute('data-page', '3')
+    await expect(page.locator('.questionNotice')).toBeVisible()
+    await find(page, 'HNF1B')
+    await expect(page.getByText('Eşleşme bulunamadı')).toBeVisible()
+    await expect(crop).toHaveCount(0)
+    await expect(ranges).toHaveCount(0)
+  }
+})
+
 test('Tüm notlarda konu aralıkları, devam sayfası, okuyucu ve arama kapsamı', async ({ page }) => {
   await page.goto('/')
   await page.locator('#files').setInputFiles(['tmp/pdfs/takvim.pdf', 'tmp/pdfs/bahce.pdf'])

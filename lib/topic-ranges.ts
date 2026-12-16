@@ -1,5 +1,6 @@
 import { forms, negativeMeaning, questionPage, tokens } from './semantic-search'
 import { indexedTerms, root } from './search-terms'
+import { codePattern, codePrefix, numberedCode } from './search-codes'
 import { normalize } from './terms'
 import type { Block, Scan, SearchInput, TopicEvidence, TopicRange, TopicResult } from './types'
 
@@ -52,6 +53,7 @@ function profile(
   scan: Scan,
   query: string[],
   identify: (word: string) => number,
+  pattern?: RegExp,
   similarities?: Record<string, number>,
 ): Profile | undefined {
   const blocks = scan.blocks.filter(usable)
@@ -83,7 +85,7 @@ function profile(
   for (const b of blocks) {
     const channel = b.confidence === null ? 0 : 1
     const seen = windows[channel]
-    const words = indexedTerms(tokens(b.normalized).join(' '))
+    const words = indexedTerms(tokens(b.normalized).join(' '), pattern)
     // Short labels with one shared noun often outrank a whole explanation.
     if (words.length >= 4) score = Math.max(score, similarities?.[b.evidenceId] ?? 0)
     for (const word of words) {
@@ -156,14 +158,19 @@ export function topicIndex(input: SearchInput) {
   const text = normalize(input.query).replace(/\bhangi not(?:ta|larda)?\b/g, ' ')
   if (negativeMeaning(text) || /\b(gorsel|fotograf|sekil|slayt|kose|tablo|satir)\w*\b/.test(text))
     return
+  const pattern = codePattern(input.query)
   const query = [
     ...new Set(
-      indexedTerms(tokens(text).join(' ')).filter((w) => !instruction.test(w) && forms(w).size),
+      indexedTerms(tokens(text).join(' '), pattern).filter(
+        (w) => !instruction.test(w) && forms(w).size,
+      ),
     ),
   ]
   if (!query.length || query.length > 6 || !query.some((q) => /\p{L}/u.test(q))) return
+  const hasNumberedCode = query.some(numberedCode)
   const concepts = new Map<string, number>()
   query.forEach((word, i) => {
+    if (numberedCode(word)) return
     for (const key of forms(word)) concepts.set(key, i)
   })
   const notes = new Map(
@@ -180,6 +187,11 @@ export function topicIndex(input: SearchInput) {
     function identify(word: string) {
       let value = cache.get(word)
       if (value !== undefined) return value
+      if (numberedCode(word)) {
+        value = query.findIndex((q) => q === word || codePrefix(q, word))
+        cache.set(word, value)
+        return value
+      }
       value = -1
       for (const key of forms(word)) {
         const index = concepts.get(key)
@@ -200,8 +212,9 @@ export function topicIndex(input: SearchInput) {
           b.documentId === note.id &&
           b.pageNumber === scan.pageNumber,
       )
-      const p = profile({ ...scan, blocks }, query, identify, input.similarities)
+      const p = profile({ ...scan, blocks }, query, identify, pattern, input.similarities)
       if (!p) continue
+      if (hasNumberedCode && !p.matches) continue
       size++
       const list = documents.get(note.id) ?? []
       list.push(p)

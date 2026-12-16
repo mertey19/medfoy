@@ -112,7 +112,7 @@ export function passage(lines: Line[], index: number) {
 
 // For a paraphrased option, show a distinctive source word only if another
 // independent term occurs on the page. Never stitch unrelated areas together.
-export function topicScores(lines: Line[], query: string[]) {
+export function topicScores(lines: Line[], query: string[], question = false) {
   const scores = new Map<Block, number>()
   if (query.length < 2) return scores
   const counts = query.map(() => 0)
@@ -124,12 +124,19 @@ export function topicScores(lines: Line[], query: string[]) {
     .filter((i) => i >= 0)
   if (informative.length < 2) return scores
   const roots = query.map(root)
-  if (new Set(informative.map((i) => roots[i])).size < 2) return scores
+  const distinct = new Set(informative.map((i) => roots[i])).size
+  if (distinct < 2) return scores
   const lengths = roots.map((word) => word.length)
   const longest = lengths.reduce((max, length) => Math.max(max, length), 0)
   const minLength = Math.max(9, longest * 0.84)
   for (const { block, weights } of lines) {
     let best = 0
+    // A question can describe the subject in one sentence and ask about
+    // another. Require two terms together plus independent page evidence.
+    if (question && distinct >= 3 && distinct >= query.length * 0.6) {
+      const local = informative.filter((i) => weights[i] >= 0.65)
+      if (new Set(local.map((i) => roots[i])).size >= 2) best = 0.6
+    }
     for (const i of informative) {
       if (!weights[i] || lengths[i] < minLength) continue
       best = Math.max(

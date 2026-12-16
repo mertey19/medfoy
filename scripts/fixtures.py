@@ -184,6 +184,22 @@ def topic_search():
     c.save()
 
 
+def identifier_search():
+    c = start(tmp / "kodlar.pdf")
+    write(c, 48, 94, "1. Atölye defteri", 24, "Bold")
+    write(c, 48, 165, "Çizelge numarası 1")
+    c.showPage()
+    write(c, 48, 94, "Kart dizini", 24, "Bold")
+    write(c, 48, 165, "Mavi kartın kodu HNF1a olarak kaydedildi.")
+    c.showPage()
+    write(c, 48, 80, "1. Mavi kartın kodu hangisi?")
+    write(c, 48, 154, "A) HNF1-a")
+    write(c, 48, 218, "B) KLM2")
+    write(c, 48, 280, "C) TPR3")
+    c.showPage()
+    c.save()
+
+
 def quiz_slides():
     c = start(tmp / "ders-slaytlari.pdf")
     for title, line in [
@@ -212,6 +228,7 @@ def quiz_slides():
 
 
 if __name__ == "__main__":
+    identifier_search()
     quiz_slides()
     topic_search()
     semantic_search()

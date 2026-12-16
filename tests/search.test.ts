@@ -75,6 +75,123 @@ function find(query: string, ...pages: Scan[]) {
   return rank(pages, { query, notes: [note], stem: '' })
 }
 
+test('Kısa kod tüm sözcükle başlar, kaynağın yazımı ve varsa birebir sonuç korunur', () => {
+  const lesson = pageWithText(9, 'Kart numarası HNF1a olarak yazılmış.')
+  const exam = pageWithText(16, 'Hangi kart?', 'A) HNF1-a', 'B) Yeşil', 'C) Mavi')
+  exam.blocks.forEach((b) => {
+    b.confidence = 93
+  })
+  const other = pageWithText(1, 'XHNF1 HNFX HNFA HNFetiketi geninde mutasyon')
+  for (const query of [
+    'HNF',
+    'hnf',
+    'H.N.F.',
+    'H N F',
+    'HNF1',
+    'HNF geni nerede?',
+    'HNF geninde mutasyon',
+  ]) {
+    const hits = find(query, other, exam, lesson)
+    assert.deepEqual(
+      hits.map((h) => h.block.pageNumber),
+      [9, 16],
+      query,
+    )
+    assert.equal(hits[0].candidate, true)
+    assert.deepEqual(hits[0].match, { kind: 'code', words: ['HNF1a'] })
+    assert.deepEqual(hits[1].match?.words, ['HNF1-a'])
+    assert.equal(hits[1].question, true)
+    assert.equal(hits[0].block.text, lesson.blocks[0].original)
+  }
+  assert.equal(find('HNF', lesson, pageWithText(2, 'HNF'))[0].block.pageNumber, 2)
+  for (const code of ['MLH1', 'MSH2', 'CDX2', 'NOD2']) {
+    const hit = find(code.slice(0, 3), pageWithText(3, code))[0]
+    assert.deepEqual(hit.match, { kind: 'code', words: [code] })
+  }
+})
+
+test('Kod ve devamı aynı sütundaysa uzun soruda şıktan önce ders kesitini gösterir', () => {
+  const lesson = pageWithText(
+    9,
+    'Güneş kadranları.',
+    'KLM2a etiketli parçaların',
+    'çizimleri burada.',
+  )
+  const exam = pageWithText(16, 'Hangisi?', 'A) KLM2-a çizimleri', 'B) Kadranlar', 'C) Mermer')
+  for (const query of [
+    'KLM çizimleri',
+    'KLM çizimleri hangi sınıfta gösterildi?',
+    'KLM2a çizimleri nerede?',
+  ]) {
+    const [hit, other] = find(query, exam, lesson)
+    assert.equal(hit.block.pageNumber, 9, query)
+    assert.equal(hit.block.rects.length, 2, query)
+    assert.equal(other.question, true)
+  }
+  const [hit] = find('Güneş kadranlarında KLM hangi sayfada?', exam, lesson)
+  assert.equal(hit.block.pageNumber, 9)
+  assert.equal(hit.block.rects.length, 1)
+  lesson.blocks[2].rects[0].x = 0.67
+  assert.equal(find('KLM çizimleri', lesson)[0].block.rects.length, 1)
+})
+
+test('Numara veya son harf belirtilince komşu kod, sayfa numarası ve eski seçim geçersizdir', () => {
+  const wrong = pageWithText(1, 'HNF1B HNF10 HNF4A HNF1 1 geninde mutasyon')
+  const lesson = pageWithText(9, 'HNF1a')
+  const ocr = pageWithText(16, 'HNF1-a')
+  for (const query of ['HNF1A', 'hnf-1a', 'HNF 1 a', 'H N F 1A', 'HNF1-A geni', 'A) HNF1A']) {
+    const hits = rank([wrong, lesson, ocr], {
+      query,
+      stem: '',
+      notes: [note],
+      prior: ['1.0'],
+      similarities: { '1.0': 0.98 },
+    })
+    assert.deepEqual(
+      hits.map((h) => h.block.pageNumber),
+      [9, 16],
+      query,
+    )
+  }
+  for (const query of ['HNF1B', 'HNF 1B', 'HNF4A', 'HNF10', 'HNF1B geni hangi sayfada?']) {
+    assert.deepEqual(find(query, lesson, ocr), [], query)
+  }
+  assert.deepEqual(find('HNF1', pageWithText(1, 'HNF10 HNF11')), [])
+  assert.equal(find('C.D.X.', pageWithText(3, 'CDX2'))[0].block.pageNumber, 3)
+  assert.deepEqual(find('MLH-1', pageWithText(1, '1')), [])
+})
+
+test('Kodu izleyen miktar ve birim ayrı doğrulanır', () => {
+  const correct = pageWithText(2, 'HNF1a 25 mg')
+  for (const query of ['HNF1A 25 mg', 'HNF 1 A 25 mg']) {
+    assert.equal(find(query, correct)[0]?.block.pageNumber, 2, query)
+    assert.deepEqual(find(query, pageWithText(1, 'HNF1a 25 ml 15 mg')), [])
+  }
+  assert.deepEqual(find('Kutu 5 g', pageWithText(1, 'Kutu 5 mg')), [])
+  assert.equal(find('Kutu 5 g', pageWithText(1, 'Kutu 5g'))[0]?.block.pageNumber, 1)
+})
+
+test('Doğal soruyu aynı sayfadaki bağımsız terimler destekler, kesitler ayrı kalır', () => {
+  const query = 'Güneş kadranında hangi gölge yönleri görülür?'
+  const single = pageWithText(1, 'Güneş kadranında çizgiler.')
+  const related = pageWithText(2, 'Güneş kadranında çizgiler.', 'Farklı gölge yönleri.')
+  const elsewhere = pageWithText(3, 'Gölge yönleri.')
+  const hits = find(query, single, related, elsewhere)
+  assert.deepEqual(
+    hits.map((h) => h.block.pageNumber),
+    [2],
+  )
+  assert.equal(hits[0].match?.kind, 'partial')
+  assert.equal(hits[0].block.rects.length, 1)
+  assert.equal(hits[0].block.text, related.blocks[0].text)
+  assert.deepEqual(find(query.replace('görülür', 'görülmez'), related), [])
+  assert.equal(
+    find('Mermer kadranla ilişkili yönler', pageWithText(4, 'Mermer kadran.', 'Bazı yönler.'))[0]
+      ?.block.pageNumber,
+    4,
+  )
+})
+
 test('Anlam sıralaması zayıf benzerliği eler, net metin eşleşmesini korur', () => {
   const query = 'Kara taşıtının durduğu alan'
   const candidate = pageWithText(1, 'Motorlu araçların beklediği yer burasıdır.')

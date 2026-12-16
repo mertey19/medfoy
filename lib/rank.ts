@@ -1,5 +1,13 @@
 import { normalize, near, quantities, negative } from './terms'
 import { searchTerms as terms, indexedTerms, matcher, matchingWords } from './search-terms'
+import {
+  codeAnchor,
+  codePattern,
+  codePrefix,
+  compactCodes,
+  joinInitials,
+  sourceCode,
+} from './search-codes'
 import { passage, topicScores, strength as sum } from './search-passages'
 import { locationOf } from './geometry'
 import { negativeMeaning, questionPage, semanticMatcher } from './semantic-search'
@@ -46,10 +54,15 @@ function strength(q: string[], words: string[]) {
 }
 export function rank(pages: Scan[], input: SearchInput) {
   const notes = new Map(input.notes.map((n) => [n.id, n]))
-  const phrase = normalize(input.query.replace(/^[A-Ea-e][.)-]\s*/, ''))
+  const raw = input.query.replace(/^[A-Ea-e][.)-](?![a-zA-Z][.-])\s*/, '')
+  const pattern = codePattern(raw)
+  const phrase = compactCodes(joinInitials(normalize(raw)), pattern)
   const { picture, table, pair, query, place } = layoutHints(phrase)
+  const anchor = codeAnchor(raw, query)
+  const label = anchor ?? (query.length === 1 ? query[0] : undefined)
+  const anchorIndex = label ? query.indexOf(label) : -1
   const layoutWords = picture || table ? terms(phrase).filter((w) => !query.includes(w)) : []
-  const pairs = quantities(phrase)
+  const pairs = quantities(raw)
   const stem = terms(input.stem)
   const checkNegative = input.similarities ? negativeMeaning : (s: string) => negative.test(s)
   const negated = checkNegative(phrase)
@@ -62,8 +75,10 @@ export function rank(pages: Scan[], input: SearchInput) {
   const match = matcher(query)
   const textQuery = !limits.length && query.length >= 2
   const allowPartial = textQuery && !picture && !table && !/\d/.test(phrase)
+  const question =
+    input.query.includes('?') || /\b(?:hangi|hangisi|nedir|nasil|neden|iliskili)\b/.test(phrase)
   const semantic =
-    allowPartial && input.similarities && !place.length
+    allowPartial && input.similarities && !place.length && !anchor
       ? semanticMatcher(phrase, input.similarities)
       : undefined
   for (const page of pages) {
@@ -94,29 +109,38 @@ export function rank(pages: Scan[], input: SearchInput) {
     let best: Hit | undefined
     const lines = blocks.map((block) => {
       const text = block.normalized || normalize(block.text)
-      const words = indexedTerms(text)
+      const words = indexedTerms(text, pattern)
       return { block, text, words, weights: match(words) }
     })
-    const topics = allowPartial ? topicScores(lines, query) : undefined
+    const topics = allowPartial ? topicScores(lines, query, question && !negated) : undefined
     for (const [index, line] of lines.entries()) {
       const b = line.block
       const isImage = b.regionType === 'picture',
         isRow = b.regionType === 'row' || b.regionType === 'table'
       const body = b.tags.length ? normalize(b.text + ' ' + b.tags.join(' ')) : line.text
-      const words = b.tags.length ? indexedTerms(body) : line.words,
+      const words = b.tags.length ? indexedTerms(body, pattern) : line.words,
         context = b.context ? terms(b.context) : []
       const weights = b.tags.length ? match(words) : line.weights
+      const mentionsCode = !!anchor && weights[anchorIndex] > 0
       const local =
-        textQuery && query.length >= 3 && !b.tags.length && weights.some((w) => !w)
+        textQuery &&
+        (query.length >= 3 || mentionsCode) &&
+        !b.tags.length &&
+        weights.some((w) => !w)
           ? passage(lines, index)
           : { weights, blocks: [b] }
-      const multi = local.blocks.length > 1 && sum(local.weights) >= query.length * 0.6
+      // An identifier on the first line can be qualified on the next line,
+      // even when the rest of a long question is phrased differently.
+      const multi =
+        local.blocks.length > 1 && (mentionsCode || sum(local.weights) >= query.length * 0.6)
       const primary = multi ? local.weights : weights
+      if (anchor && !primary[anchorIndex]) continue
       const main = sum(primary),
         side = strength(query, context)
       const topic = topics?.get(b) ?? 0
       const viaStem = strength(stem, words)
-      const exact = !!phrase && (' ' + body + ' ').includes(' ' + phrase + ' ')
+      const exact =
+        !!phrase && (' ' + compactCodes(body, pattern) + ' ').includes(' ' + phrase + ' ')
       const layout = place.length ? normalize(locationOf(b.rects)) : ''
       const pos = place.filter((w) => layout.includes(w)).length
       const neighbors =
@@ -137,6 +161,7 @@ export function rank(pages: Scan[], input: SearchInput) {
       const enough = (main + side * 0.72 + metaScore * 0.58) / Math.max(1, query.length) >= 0.48
       if (
         !exact &&
+        !anchor &&
         !enough &&
         !topic &&
         !spatialMatch &&
@@ -196,6 +221,7 @@ export function rank(pages: Scan[], input: SearchInput) {
         (query.length <= 1 && pages.length > 1)
       if (!best || best.score < score) {
         const explain = !isImage && !exact && main > 0 && (multi || incomplete || similar)
+        const prefix = label && primary[anchorIndex] < 1 && words.find((w) => codePrefix(label, w))
         best = {
           block: neighbors
             ? {
@@ -210,12 +236,14 @@ export function rank(pages: Scan[], input: SearchInput) {
               : b,
           score,
           candidate,
-          match: explain
-            ? {
-                kind: incomplete ? 'partial' : multi ? 'lines' : 'close',
-                words: matchingWords(excerpt, query),
-              }
-            : undefined,
+          match: prefix
+            ? { kind: 'code', words: [sourceCode(excerpt, prefix)] }
+            : explain
+              ? {
+                  kind: incomplete ? 'partial' : multi ? 'lines' : 'close',
+                  words: matchingWords(excerpt, query),
+                }
+              : undefined,
         }
       }
     }
@@ -238,7 +266,18 @@ export function rank(pages: Scan[], input: SearchInput) {
     if (best) {
       if (questionPage(blocks)) {
         best.question = true
+        // A choice can repeat the code and its qualifiers verbatim. Keep its
+        // phrase bonus, but favor a lesson when no exam stem was supplied.
+        if (anchor && !stem.length) best.score *= 0.65
         if (preferLesson && best.match?.kind === 'semantic') best.score *= 0.72
+      } else if (anchor && query.length >= 3 && !negated && !limits.length) {
+        // The lesson subject may be in a separate heading. Rank by the
+        // strongest single supporting line without extending the source crop.
+        const subject = lines.reduce(
+          (max, line) => Math.max(max, sum(line.weights) - line.weights[anchorIndex]),
+          0,
+        )
+        if (subject >= 1.5) best.score += Math.min(3, subject)
       }
       hits.push(best)
     }
