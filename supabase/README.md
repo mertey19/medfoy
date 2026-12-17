@@ -5,7 +5,7 @@ Bu hizmet MedFöy’ün isteğe bağlı tarama yolu için kullanılır. İstemci
 ## Kurulum ve sınırlar
 
 1. Ücretsiz kuruluşu ve boş proje hakkını doğrula. Veritabanı için `migrations` altındaki SQL dosyalarını zaman sırasıyla uygula. PostgreSQL içindeki `pg_cron` temizliği beş dakikada bir çalıştırır.
-2. Önce `scan-page`, ardından `scan` işlevini `functions/_shared` bağımlılıklarıyla yayımla. `config.toml` içindeki JWT ayarlarını koru. Her iki işlevde servis anahtarı Supabase ortamından gelir. İstemciye ekleme. Sunucu ve istemcide proje adresini ve izinli kökenleri birlikte güncelle. Resmî sürümde yalnızca canlı alan adı ve yerel doğrulama adresi etkin.
+2. Önce `scan-page`, ardından `scan` işlevini `functions/_shared` bağımlılıklarıyla yayımla. `config.toml` içindeki JWT ayarlarını koru. Her iki işlevde servis anahtarı Supabase ortamından gelir. İstemciye ekleme. İstemci ve `scan` için izin verilen adresler `functions/_shared/origins.ts` dosyasında tanımlıdır. Ana adres, önceki Vercel adresi ve yerel test adresi bu listeyi kullanır.
 3. Ücretsiz planın güncel [kullanım sınırlarını](https://supabase.com/docs/guides/platform/billing-on-supabase) kontrol et. Projeyi ücretli bir kuruluşa taşırsan bu korumalar faturalandırma sınırı olarak kabul edilemez. Başka projeler de aynı kuruluşun ağ ve işlev kotasını tüketebilir. Servisi kapatmak için Supabase’de yalnızca `scan` işlevini devre dışı bırakmak yeterli. Uygulama yerel işleme döner.
 
 | Kaynak | MedFöy sınırı |

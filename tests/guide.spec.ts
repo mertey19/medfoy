@@ -88,6 +88,8 @@ test.describe('Kullanım kılavuzu', () => {
       await picker(page).selectOption(String(i))
       await expect(view(page).locator('canvas')).toBeVisible()
       await expect(view(page)).toContainText(/\S{4}/)
+      if (i > 1) await expect(view(page)).toContainText('www.medföy.com.tr')
+      await expect(view(page)).not.toContainText('medfoy.vercel.app')
       links += await view(page).getByRole('button').count()
     }
     expect(links).toBe(71)

@@ -13,6 +13,23 @@ import {
 } from '../supabase/functions/_shared/frames'
 import { renderedImages } from '../lib/scan-pages'
 import { readLayout, readResult } from '../lib/remote-scan'
+import { isScanOrigin, siteOrigin } from '../supabase/functions/_shared/origins'
+
+test('Tarama yalnızca ana adres, önceki kurulum ve yerel test adresinde çalışır', () => {
+  const official = new URL('https://www.medföy.com.tr').origin
+  assert.equal(siteOrigin, official)
+  for (const origin of [official, 'https://medfoy.vercel.app', 'http://127.0.0.1:3110'])
+    assert.equal(isScanOrigin(origin), true, origin)
+  for (const origin of [
+    'null',
+    'https://www.medfoy.com.tr',
+    official + '.example.org',
+    official + ':3110',
+    official.replace('https:', 'http:'),
+    'https://another.vercel.app',
+  ])
+    assert.equal(isScanOrigin(origin), false, origin)
+})
 
 const layout = {
   width: 600,

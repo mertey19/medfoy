@@ -3,6 +3,13 @@ import sharp from 'sharp'
 import { classroomEnabled, claudeEnabled } from '../lib/features'
 import { btn } from './flows'
 
+test('Google doğrulama dosyası kök adreste yönlendirmesiz açılır', async ({ request }) => {
+  const filename = 'googlef1d5a46ab1e079ef.html'
+  const response = await request.get('/' + filename, { maxRedirects: 0 })
+  expect(response.status()).toBe(200)
+  expect(await response.text()).toBe('google-site-verification: ' + filename)
+})
+
 test('Bağlantı önizlemesi JavaScript çalıştırmadan kapak görseline ulaşır', async ({
   browser,
   baseURL,
@@ -16,16 +23,15 @@ test('Bağlantı önizlemesi JavaScript çalıştırmadan kapak görseline ulaş
     const page = await context.newPage()
     await page.goto('/')
     const og = (key: string) => page.locator('head meta[property="og:' + key + '"]')
-    const site = /^https:\/\/medfoy\.vercel\.app\/?$/
+    const site = /^https:\/\/www\.xn--medfy-mua\.com\.tr\/?$/
     await expect(page.locator('head link[rel=canonical]')).toHaveAttribute('href', site)
     await expect(og('url')).toHaveAttribute('content', site)
     await expect(og('title')).toHaveAttribute('content', /MedFöy/)
     await expect(og('description')).toHaveAttribute('content', /PDF/)
     await expect(og('image:alt')).toHaveAttribute('content', /MedFöy/)
-    await expect(og('image')).toHaveAttribute(
-      'content',
-      'https://medfoy.vercel.app/medfoy-linkedin.png',
-    )
+    const cover = new URL('/medfoy-linkedin.png', 'https://www.medföy.com.tr').href
+    await expect(og('image')).toHaveAttribute('content', cover)
+    await expect(page.locator('head meta[name="twitter:image"]')).toHaveAttribute('content', cover)
     await expect(og('image:width')).toHaveAttribute('content', '1200')
     await expect(og('image:height')).toHaveAttribute('content', '627')
     const image = await context.request.get('/medfoy-linkedin.png')

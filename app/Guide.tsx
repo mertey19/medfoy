@@ -2,6 +2,7 @@ import { useEffect, useState, type ReactNode } from 'react'
 import { ChevronDown, ChevronLeft, ChevronRight, Download, ZoomIn, ZoomOut } from 'lucide-react'
 import type { PDFDocumentProxy, PDFPageProxy } from 'pdfjs-dist'
 import { openPdf, raster } from '@/lib/pdf'
+import { siteOrigin } from '@/supabase/functions/_shared/origins'
 import { Modal } from './Common'
 import styles from './Guide.module.css'
 
@@ -25,7 +26,7 @@ async function readPage(pdf: PDFDocumentProxy, page: PDFPageProxy) {
   ])
   const links = await Promise.all(
     annotations
-      .filter((a) => a.subtype === 'Link' && (a.dest || a.url === 'https://medfoy.vercel.app/'))
+      .filter((a) => a.subtype === 'Link' && (a.dest || a.url === siteOrigin + '/'))
       .map(async ({ id, rect, dest }) => {
         const [x1, y1] = viewport.convertToViewportPoint(rect[0], rect[1])
         const [x2, y2] = viewport.convertToViewportPoint(rect[2], rect[3])

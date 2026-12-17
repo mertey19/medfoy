@@ -2,12 +2,11 @@ import { getDocument, Util, OPS } from 'npm:unpdf@3.1.0/pdfjs'
 import { positionText } from './coordinates.ts'
 import { batchSize, frameSize, maxBatches, maxBodyBytes, unpackFrames } from '../_shared/frames.ts'
 import { credential as service, signPage } from '../_shared/page-auth.ts'
+import { isScanOrigin } from '../_shared/origins.ts'
 
 // Supabase provides this global in addition to Deno's web APIs.
 declare const EdgeRuntime: { waitUntil(task: Promise<unknown>): void }
 
-const site = 'https://medfoy.vercel.app'
-const clients = new Set([site, 'http://127.0.0.1:3110'])
 const base = Deno.env.get('SUPABASE_URL')
 const encode = (value: string) => new TextEncoder().encode(value)
 const hash = async (bytes: Uint8Array<ArrayBuffer>) =>
@@ -193,7 +192,7 @@ async function scanFrames(data: Uint8Array<ArrayBuffer>, token: string, id: stri
 
 Deno.serve(async (req) => {
   const from = req.headers.get('origin')
-  if (!from || !clients.has(from)) return new Response(null, { status: 403 })
+  if (!from || !isScanOrigin(from)) return new Response(null, { status: 403 })
   const headers = {
     'Access-Control-Allow-Origin': from,
     'Access-Control-Allow-Headers': 'content-type, x-scan, x-size, x-parts, x-part',

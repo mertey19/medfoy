@@ -4,7 +4,11 @@
 
 MedFöy, tıp öğrencilerinin çıkmış soruları kendi ders notlarıyla karşılaştırması için geliştirdiğim bir web uygulaması. Şıkkı yazdığında ilgili satırı PDF üzerinde işaretliyor. Aklında sadece sayfanın düzeni kaldıysa “sağ üstteki iki görsel” diye de arayabilirsin.
 
-[MedFöy’ü canlı dene](https://medfoy.vercel.app/) · [Paylaşım kapağını indir](public/medfoy-linkedin.png)
+[MedFöy’ü canlı dene](https://www.xn--medfy-mua.com.tr/) · [Paylaşım kapağını indir](public/medfoy-linkedin.png)
+
+**Eski kütüphaneni taşıma**
+
+Notlar tarayıcıda site adresine göre saklanır. [Eski adreste](https://medfoy.vercel.app/) **Ayarlar ve yedekleme** bölümünden **Tam yedek** al. [www.medföy.com.tr](https://www.xn--medfy-mua.com.tr/) adresinde aynı bölümden **Geri yükle** seçeneğini kullan. Yedek dosyası orijinal belgelerini de içerir.
 
 ![“Sağ üstteki iki görsel” araması ve PDF üzerinde işaretlenen iki şekil](reports/tasarim/ui-konum.png)
 

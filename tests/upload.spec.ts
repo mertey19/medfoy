@@ -3,11 +3,12 @@ import { randomUUID } from 'node:crypto'
 import { existsSync, readFileSync } from 'node:fs'
 import { scanService } from '../lib/features'
 import { unpackFrames } from '../supabase/functions/_shared/frames'
+import { isScanOrigin } from '../supabase/functions/_shared/origins'
 
 test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true })
 test.skip(
   !process.env.PROD ||
-    !['http://127.0.0.1:3110', 'https://medfoy.vercel.app'].includes(process.env.MEDFOY_URL ?? ''),
+    !isScanOrigin(new URL(process.env.MEDFOY_URL ?? 'http://127.0.0.1:3100').origin),
   'Üretim derlemesi ve aktarımın etkin olduğu adres gerekli',
 )
 

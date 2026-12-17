@@ -3,8 +3,8 @@ import './style.css'
 import './study.css'
 import type { Metadata } from 'next'
 import type { ReactNode } from 'react'
+import { siteOrigin } from '@/supabase/functions/_shared/origins'
 
-const site = new URL('https://medfoy.vercel.app')
 const shareTitle = 'MedFöy · Tıp öğrencileri için ders notlarında arama'
 const description =
   'Bir şıkkı yaz veya fotoğrafını ekle. İlgili satırı kendi PDF’inde bul, işaretli sayfayı aç ve tekrar yap.'
@@ -17,7 +17,7 @@ const cover = {
 }
 
 export const metadata: Metadata = {
-  metadataBase: site,
+  metadataBase: new URL(siteOrigin),
   title: 'MedFöy · Çalışma alanı',
   description,
   alternates: { canonical: '/' },

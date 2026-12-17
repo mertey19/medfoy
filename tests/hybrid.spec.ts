@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
 import { scanService } from '../lib/features'
+import { isScanOrigin } from '../supabase/functions/_shared/origins'
 
 async function openScan(page: Page) {
   await page.goto('/')
@@ -20,9 +21,7 @@ async function choose(page: Page, path: string) {
 
 test.describe('Hibrit tarama', () => {
   test.skip(
-    !['https://medfoy.vercel.app', 'http://127.0.0.1:3110'].includes(
-      new URL(process.env.MEDFOY_URL ?? 'http://127.0.0.1:3100').origin,
-    ),
+    !isScanOrigin(new URL(process.env.MEDFOY_URL ?? 'http://127.0.0.1:3100').origin),
     'Yetkili tarama kökeni gerekli',
   )
 
